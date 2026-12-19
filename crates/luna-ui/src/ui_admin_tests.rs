@@ -59,6 +59,7 @@ fn mode(p: &Path) -> u32 {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn adm_20_typed_in_the_path_bar_it_is_listed_through_the_helper() {
     let mut w = window("admin-typed", 2, &["a.txt", "sub/", ".oculto"]);
     let place = adm::to_admin(&w.dir);
@@ -97,6 +98,7 @@ fn adm_20_typed_in_the_path_bar_it_is_listed_through_the_helper() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn adm_20_cli_02_given_to_the_program() {
     let mut w = window("admin-cli", 2, &["a.txt", "a b/"]);
     let address = format!("admin://{}", w.dir.join("a b").display());
@@ -187,6 +189,7 @@ fn adm_22_the_menu_of_root_s_folder_and_leaving() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn mnu_38_open_as_administrator_from_the_menus() {
     let mut w = window("admin-enter", 2, &["a.txt", "sub/"]);
     w.click("a.txt", NONE);
@@ -258,6 +261,7 @@ fn pan_27_space_previews_a_copy() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn adm_24_deleting_always_asks_and_there_is_no_trash() {
     let mut w = window("admin-delete", 2, &["a.txt", "sub/"]);
     std::fs::write(w.dir.join("sub/f"), b"f").unwrap();
@@ -346,6 +350,7 @@ fn adm_11_mod_53_renaming() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn ops_70_copied_out_of_root_s_folder_and_into_it() {
     let mut w = window("admin-copy", 2, &["raiz/secreto.txt", "mio/", "propio.txt"]);
     let raiz = adm::to_admin(&w.dir.join("raiz"));
@@ -386,6 +391,7 @@ fn ops_70_copied_out_of_root_s_folder_and_into_it() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn ops_54_dropping_into_root_s_folder_copies() {
     let mut w = window("admin-drop", 2, &["a.txt", "raiz/"]);
     let raiz = adm::to_admin(&w.dir.join("raiz"));
@@ -412,6 +418,7 @@ fn ops_54_dropping_into_root_s_folder_copies() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn adm_07_pan_51_no_password_and_trying_again() {
     let mut w = window("admin-refused", 2, &["a.txt"]);
     let place = adm::to_admin(&w.dir);
@@ -436,6 +443,7 @@ fn adm_07_pan_51_no_password_and_trying_again() {
 
 #[cfg(unix)]
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
 fn pan_51_a_folder_that_cannot_be_read_offers_the_administrator() {
     use std::os::unix::fs::PermissionsExt as _;
     let mut w = window("admin-locked", 2, &["cerrada/", "abierta/"]);

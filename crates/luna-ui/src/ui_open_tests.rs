@@ -123,6 +123,7 @@ fn app_10_the_default_application_and_its_files_together() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "expects the Linux terminal (xdg-terminal-exec)")]
 fn mnu_30_open_with_lists_the_recommended() {
     let (mut w, env) = with_apps("open-with-menu", &["a.txt", "sub/"]);
     menu(&mut w, "a.txt");
@@ -196,6 +197,7 @@ fn app_20_other_application_used_always() {
 
 #[cfg(unix)]
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "expects the Linux terminal (xdg-terminal-exec)")]
 fn pan_23_programs_ask_what_to_do() {
     use std::os::unix::fs::PermissionsExt as _;
     let mut w = window("programs", 2, &["prog.sh", "notes.txt"]);
@@ -244,6 +246,7 @@ fn pan_23_programs_ask_what_to_do() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "expects the Linux terminal (xdg-terminal-exec)")]
 fn app_13_a_terminal_here() {
     let mut w = window("terminal", 2, &["a.txt"]);
     w.key(Modifiers::SHIFT, Key::F4);

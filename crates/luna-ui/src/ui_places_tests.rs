@@ -352,6 +352,7 @@ fn sid_05_06_26_bookmarks() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "mounting is Linux only (devices::SUPPORTED)")]
 fn sid_22_24_mounting_records_the_command() {
     let mut w = window("places-mount", 2, &["a.txt"]);
     w.h.set_size(vec2(900.0, 1400.0));

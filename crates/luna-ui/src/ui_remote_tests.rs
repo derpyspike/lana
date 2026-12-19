@@ -68,6 +68,7 @@ fn gvfs(w: &mut Window, mounts: &[&str]) -> PathBuf {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_20_21_22_the_dialog_connects_to_what_it_says() {
     let mut w = window("remote-dialog", 2, &["a.txt"]);
     // SID-21: the sidebar's last row of «Red» opens it.
@@ -109,6 +110,7 @@ fn rem_20_21_22_the_dialog_connects_to_what_it_says() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_20_cancel_and_escape_close_it() {
     let mut w = window("remote-cancel", 2, &[]);
     act(&mut w, Act::Dialog);
@@ -121,6 +123,7 @@ fn rem_20_cancel_and_escape_close_it() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_09_12_15_17_questions_a_password_and_a_folder() {
     let mut w = window("remote-ask", 2, &["sub/"]);
     // REM-09: the password of the address answers the first question.
@@ -160,6 +163,7 @@ fn rem_09_12_15_17_questions_a_password_and_a_folder() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_12_a_question_with_buttons() {
     let mut w = window("remote-choice", 2, &[]);
     connect(&mut w, "nuevo.local");
@@ -180,6 +184,7 @@ fn rem_12_a_question_with_buttons() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_12_cancelling_a_question_gives_it_up() {
     let mut w = window("remote-give-up", 2, &[]);
     connect(&mut w, "sftp://casa/");
@@ -193,6 +198,7 @@ fn rem_12_cancelling_a_question_gives_it_up() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_08_14_what_went_wrong_is_told() {
     let mut w = window("remote-fail", 2, &[]);
     // REM-08: not valid, said without its password.
@@ -226,6 +232,7 @@ fn rem_08_14_what_went_wrong_is_told() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_12_a_late_answer_is_dropped() {
     let mut w = window("remote-late", 2, &["sub/"]);
     connect(&mut w, "casa");
@@ -253,6 +260,7 @@ fn rem_12_a_late_answer_is_dropped() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_06_sid_24_28_the_mounts_in_the_sidebar() {
     let mut w = window("remote-side", 2, &[]);
     let home = w.dir.clone();
@@ -334,6 +342,7 @@ fn rem_16_a_failed_unmount_is_told() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn dsc_08_the_servers_found_on_the_network() {
     let mut w = window("remote-found", 2, &[]);
     gvfs(&mut w, &["sftp:host=10.0.0.2"]);
@@ -359,6 +368,7 @@ fn dsc_08_the_servers_found_on_the_network() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn rem_17_21_the_recent_servers_in_the_dialog() {
     let mut w = window("remote-recent", 2, &[]);
     let file = w.dir.parent().unwrap().join("luna.conf");
@@ -386,6 +396,7 @@ fn rem_17_21_the_recent_servers_in_the_dialog() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "servers are Linux only (remote::SUPPORTED)")]
 fn cli_02_addresses_given_to_the_program() {
     assert!(is_address(Path::new("sftp://casa/")));
     assert!(!is_address(Path::new("file:///tmp")));

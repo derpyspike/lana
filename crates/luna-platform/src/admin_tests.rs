@@ -146,14 +146,9 @@ fn adm_13_a_copy_loses_setuid_keeps_the_date_and_links_stay_links() {
     assert_eq!(out.done[0].to, admin(&copy));
     // A pipe is not read for ever.
     let pipe = d.join("tubo");
-    let made = rustix::fs::mknodat(
-        rustix::fs::CWD,
-        &pipe,
-        rustix::fs::FileType::Fifo,
-        rustix::fs::Mode::RUSR | rustix::fs::Mode::WUSR,
-        0,
-    );
-    made.unwrap();
+    // rustix has no mknodat or mkfifoat on macOS: the mkfifo command is on both.
+    let made = std::process::Command::new("mkfifo").arg("-m").arg("600").arg(&pipe).status();
+    assert!(made.unwrap().success());
     let e = ops.copy_file(&pipe, &d.join("otro"), &mut |_| {}).unwrap_err();
     assert_eq!(e.why, Why::NotSupported);
     assert!(!d.join("otro").exists());
