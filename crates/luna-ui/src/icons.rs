@@ -219,7 +219,7 @@ pub(crate) fn window_icon() -> Option<egui::IconData> {
     let logo = render_svg(LOGO, inner as u32)?; // premultiplied
     let at = (PX - inner) / 2;
     let mut rgba = vec![0; PX * PX * 4];
-    for (k, p) in logo.rgba.chunks_exact(4).enumerate() {
+    for (k, p) in logo.rgba.as_chunks::<4>().0.iter().enumerate() {
         let (x, y) = (at + k % inner, at + k / inner);
         let i = (y * PX + x) * 4;
         let pixel = egui::Color32::from_rgba_premultiplied(p[0], p[1], p[2], p[3]);

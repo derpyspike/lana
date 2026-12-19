@@ -249,6 +249,17 @@ cargo test                # 745 pruebas
 En Linux hacen falta las bibliotecas habituales de una ventana winit/glow (Wayland o
 X11, libxkbcommon y OpenGL).
 
+En macOS basta con las herramientas de línea de órdenes de Xcode
+(`xcode-select --install`) y Rust de [rustup.rs](https://rustup.rs):
+
+```sh
+cargo build --release -p luna   # el programa queda en target/release/luna-rs
+```
+
+Las miniaturas, la vista previa y la búsqueda usan programas de fuera, todos opcionales;
+con Homebrew: `brew install ffmpeg poppler p7zip imagemagick ripgrep`. El icono del Dock
+sale mientras se ejecuta; antes de abrirlo haría falta un paquete `Luna.app`, que aún no hay.
+
 **Qué hay:** la ventana de Luna 1.5.1 (cabecera con el menú, barra de ruta, barra
 lateral con lugares, marcadores y dispositivos, barra de estado), las vistas de iconos,
 lista y lista detallada, ordenar, filtrar por nombre, archivos ocultos, seleccionar
@@ -265,8 +276,10 @@ vista dividida, terminal, vista previa, servidores, buscar, Recientes y Destacad
 vistas compacta, de árbol y de columnas, y la ventana de ajustes.
 Lo que ya se ve en la ventana pero aún no funciona aparece atenuado o avisa de ello.
 
-**Dónde se ha probado:** solo en Linux (NixOS, Wayland). En Windows y macOS no se ha
-compilado ni ejecutado todavía. Las pruebas cubren la lógica (listar, ordenar, formatos,
+**Dónde se ha probado:** en Linux (NixOS, Wayland), y en macOS de Intel (Rust 1.100.1),
+donde se compila sin cambios, se ejecuta y pasan las pruebas salvo una (mod_22: el vigilante
+de carpetas de macOS sigue avisando de la carpeta anterior). En Windows no se ha compilado
+ni ejecutado todavía. Las pruebas cubren la lógica (listar, ordenar, formatos,
 ajustes, temas, iconos, nombres) y, sin pantalla, la ventana manejada con clics y teclas
 (seleccionar, renombrar, carpeta nueva, vigilar la carpeta, copiar y pegar, conflictos).
 

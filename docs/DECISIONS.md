@@ -216,3 +216,16 @@ looked over and corrected.
   property list, which luna-rs does not read: there it is an INI of the
   same name in the user's settings folder, not shared. The program is
   still `luna-rs` (not taking Luna's binary name yet).
+- **On macOS the window's buttons sit on Luna's header** (from Jenny's Mac
+  session): no title bar of its own (full size content view, title bar and
+  title hidden); the header keeps 70 px for the three buttons except in
+  full screen, its empty space moves the window and a double click zooms
+  it. Luna's logo is the window's icon on every system, drawn smaller on
+  macOS as the system's own icons are; before the program runs the Dock
+  has no icon for it, which needs a `Luna.app` bundle.
+- **Icon names that differ only in case are gone**: Yaru came with
+  `org.gnome.Clocks`, `Gedit` and `Tweaks` beside their lowercase names,
+  111 pairs of identical files. macOS and Windows keep one name per pair,
+  so a checkout there overwrote one and git showed it as changed for
+  good. The lowercase names stay: they are what those programs' desktop
+  files ask for today. Luna 1.5.1's own tree has the same pairs.

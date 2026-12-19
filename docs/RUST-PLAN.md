@@ -248,10 +248,14 @@ products included, into the store.
 On Linux the build needs the usual libraries for a winit/glow window
 (Wayland or X11, libxkbcommon, OpenGL).
 
-**Only checked so far on Linux (NixOS, Wayland, niri), in Spanish, with the
-Tokyo Night fallback palette and the Breeze icon theme.** Nothing has been
-compiled or run on Windows or macOS yet; ARQ-01 asks for that in CI from
-phase 1. The window menu, the text field of the path bar and the filter bar
+**Checked on Linux (NixOS, Wayland, niri), in Spanish, with the Tokyo Night
+fallback palette and the Breeze icon theme.** On 2026-12-19 it was built, run
+and tested by hand on Intel macOS (Rust 1.100.1): no code changes were needed
+to build; the tests then needed a few (a pipe made with `mkfifo`, Linux-only
+window tests ignored elsewhere) and all pass but `mod_22` (FSEvents still
+tells of the old folder). The window's buttons sit on Luna's header there and
+the Dock shows Luna's logo. Nothing has been compiled or run on Windows yet;
+ARQ-01 asks for both in CI from phase 1. The window menu, the text field of the path bar and the filter bar
 were not tried by hand after this rewrite of the window.
 
 In development builds only (HOOK-14), `LUNA_SHOT_SELECT=<n>` starts with the
