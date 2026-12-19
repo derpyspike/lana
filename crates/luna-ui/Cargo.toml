@@ -42,3 +42,11 @@ chooser = ["luna-platform/chooser"]
 egui_kittest = { version = "0.38", default-features = false }
 # A small archive for the tests of the preview; the one luna-media reads with.
 zip = { version = "9.10.0", default-features = false, features = ["deflate-flate2"] }
+
+# macOS: an empty toolbar on the window, so that the system draws its three
+# buttons in the middle of Luna's header (see `mac`). Already in the tree
+# through winit; these calls need no unsafe.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSWindow", "NSToolbar"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray"] }

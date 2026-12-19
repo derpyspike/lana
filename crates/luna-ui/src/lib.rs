@@ -7,6 +7,8 @@ mod fonts;
 mod icons;
 mod lineicons;
 mod look;
+#[cfg(target_os = "macos")]
+mod mac;
 
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -127,6 +129,8 @@ pub fn run(start: Vec<PathBuf>) -> Result<(), String> {
         options,
         Box::new(move |cc| {
             let _ = slot.set(cc.egui_ctx.clone());
+            #[cfg(target_os = "macos")]
+            mac::center_window_buttons();
             let mut app = app::App::new(&cc.egui_ctx, start);
             if let Some(dnd) = dnd {
                 dnd.set_window(cc);

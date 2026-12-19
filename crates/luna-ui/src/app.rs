@@ -34,9 +34,13 @@ use ui_search::Restored as _;
 /// the desktop's font can make them bigger or smaller (THM-17, THM-21).
 const TEXT: f32 = 12.0;
 const SIDE_TEXT: f32 = 10.67;
-/// macOS: the room the window's three buttons take at the left of the header
-/// (from the window's edge they end near 70 px; the header starts at 6).
-const MAC_WINDOW_BUTTONS: f32 = 70.0;
+/// macOS: the room the window's three buttons take at the left of the header.
+/// Under a unified toolbar (see `mac`) they end near 73 px from the window's
+/// edge; the header starts at 6, and leaves 15 after them.
+const MAC_WINDOW_BUTTONS: f32 = 82.0;
+/// macOS: the height of the title bar with a unified toolbar (see `mac`),
+/// which the header takes so that the buttons sit in its middle.
+const MAC_TITLE_BAR: f32 = 52.0;
 /// `view/iconZoom` and `view/listZoom` (PAN-31).
 const ICON_SIZES: [f32; 6] = [32.0, 48.0, 64.0, 96.0, 128.0, 192.0];
 const LIST_ICON_SIZES: [f32; 4] = [16.0, 22.0, 32.0, 48.0];
@@ -2920,6 +2924,19 @@ impl App {
         }
     }
 
+    /// The header's air above and below its buttons: 4 and 5 (WIN-22). On
+    /// macOS as much as makes it as tall as the title bar, so that its middle
+    /// is the middle of the window's three buttons (see `mac`).
+    fn header_air(&self) -> (i8, i8) {
+        if !cfg!(target_os = "macos") {
+            return (4, 5);
+        }
+        let h = self.toolbar_icon() + 16.0; // as in `header`
+        let top = ((MAC_TITLE_BAR - h) / 2.0).round().max(4.0);
+        let bottom = (MAC_TITLE_BAR - h - top).max(5.0);
+        (top as i8, bottom as i8)
+    }
+
     /// MNU-70: the header's menu, as Luna 1.5.1's `headerMenu`.
     fn header_menu_show(&mut self, ctx: &egui::Context) {
         let Some((at, opened)) = self.header_menu else { return };
@@ -4520,14 +4537,15 @@ impl App {
         let cards = self.ui_look_cards();
         self.ui_look_window_back(ui);
         // WIN-22: 6 px at the sides, 4 above and below; a line under it (THM-27).
+        let (top, bottom) = self.header_air();
         let header = egui::Panel::top("cabecera")
             .frame(self.ui_look_band(
                 ui_look::Band::Header,
                 dark.inner_margin(egui::Margin {
                     left: 6,
                     right: 6,
-                    top: 4,
-                    bottom: 5,
+                    top,
+                    bottom,
                 }),
             ))
             .show_separator_line(false)
