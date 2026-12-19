@@ -435,8 +435,17 @@ impl App {
     /// one choose.
     fn page_look(&mut self, ui: &mut egui::Ui) {
         self.form(ui, "ajustes-apariencia", |app, ui| {
-            let languages = [("es".to_string(), "Español".to_string()), ("en_US".to_string(), "English (US)".to_string())];
-            app.pick(ui, "look/language", "Idioma:", app.lang.code().to_string(), &languages);
+            // As Luna: the first is the system's, kept as an empty value.
+            let native = |l: Lang| if l == Lang::Es { "Español" } else { "English (US)" };
+            let system = app.t("Del sistema (%1)").replace("%1", native(Lang::system()));
+            let languages = [
+                (String::new(), system),
+                ("es".to_string(), native(Lang::Es).to_string()),
+                ("en_US".to_string(), native(Lang::En).to_string()),
+            ];
+            let chosen = app.settings.text("look/language");
+            let chosen = languages.iter().find(|l| l.0 == chosen).map_or_else(String::new, |l| l.0.clone());
+            app.pick(ui, "look/language", "Idioma:", chosen, &languages);
             let themes: Vec<(String, String)> = app.themes.iter().map(|t| (t.name.clone(), t.name.clone())).collect();
             app.pick(ui, "look/theme", "Tema:", app.theme.name.clone(), &themes);
             let styles = [

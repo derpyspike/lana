@@ -138,5 +138,5 @@ and where Windows or macOS cannot do it the entry is hidden there, not broken.
   - True by how it is built, no test: 21 (the toolkit shows every text literally, there is no HTML), 30 (each window is a program of its own), 31 (the folder is watched before it is listed, `App::load`), 20 (only `hotplug`/`rm` disks can be ejected, `devices.rs`; a click is the left button).
   - 08 and 38 have their tests now (`fallo_08_…` in `ui_open_tests.rs`, `fallo_38_…` in `ui_places_tests.rs`). Read in the code, **no test**: 37 (git, keys, devices and permissions run on threads).
   - 22 has its tests too (`fallo_22_…` in `ui_term_tests.rs` and `pty.rs`): control characters never reach the shell from a paste, a name or a `cd`.
-- [ ] Reads the settings of an installed Luna 1.5.1 and takes its place (`luna.conf`, binary name)
+- [~] Reads the settings of an installed Luna 1.5.1 and takes its place: on Linux it shares `~/.config/luna/luna.conf` (texts quoted as Qt does, saves like `sync()`, «Del sistema» kept; tried on a copy of a real file). Missing: the binary is still `luna-rs`; on Windows and macOS Luna's settings are in the registry and a property list, not read
 - [x] English taken from Luna's own `i18n/luna_en_US.ts` (882 texts, built into the program); the tables of `luna-core` only add what that file does not have. Seen in a real window

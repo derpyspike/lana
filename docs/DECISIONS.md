@@ -9,7 +9,8 @@ looked over and corrected.
 - **Marshtomp only, no GitHub yet** (Jenny). The branch `luna-rs` is pushed to
   Marshtomp. `.github/workflows/rust.yml` stays out of the commits and nothing
   goes to GitHub, so Windows and macOS builds remain unverified.
-- **Own settings file for now, same format as Luna** (Jenny). luna-rs reads and
+- **Own settings file for now, same format as Luna** (Jenny; replaced on
+  2026-12-19, see «Luna 1.5.1's settings file» below). luna-rs read and
   writes `luna-rs/luna.conf` in the config folder, never Luna 1.5.1's
   `luna/luna.conf`. The format (keys, Qt lists, tags/starred/recent) must stay
   exactly Luna's, because later the folder will be switched to Luna's own.
@@ -199,3 +200,19 @@ looked over and corrected.
   `pipewire` to the libraries and `rustPlatform.bindgenHook` (clang, for
   the crate's bindings) to the build and the dev shell. As in Luna's test
   builds, a debug build sends the clip to `LUNA_AUDIO_TARGET` when set.
+- **Luna 1.5.1's settings file** (Jenny): luna-rs now reads and writes
+  `~/.config/luna/luna.conf`, the file of `QSettings("luna", "luna")`. To
+  share it safely: a text is written as Qt writes one (quoted when it has a
+  comma, escaped), so Luna does not read it as a list; a save re-reads the
+  file and writes only the keys this program changed, as Qt's `sync()`;
+  and the theme and the language are written only where they are chosen,
+  so an empty language («Del sistema», which the language list now offers
+  as Luna's does) is not turned into the one it resolved to. Tried on a
+  copy of a real file left by Luna: after a change, the only other
+  differences were what Luna 1.5.1 itself writes on its next save (its
+  keys at their defaults, `omarchyColors` removed, the header moved to the
+  logo first). `look/theme` is luna-rs's own key, which Luna leaves alone.
+  On Windows and macOS Qt keeps these settings in the registry and in a
+  property list, which luna-rs does not read: there it is an INI of the
+  same name in the user's settings folder, not shared. The program is
+  still `luna-rs` (not taking Luna's binary name yet).

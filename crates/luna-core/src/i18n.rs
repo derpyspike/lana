@@ -123,6 +123,7 @@ const EN: &[(&str, &str)] = &[
     ("Ajustes…", "Settings…"),
     ("Tema:", "Theme:"),
     ("Del sistema", "System"),
+    ("Del sistema (%1)", "System (%1)"),
     ("La de Omarchy, como Files", "Omarchy's, like Files"),
     ("nuevo grupo", "new group"),
     (

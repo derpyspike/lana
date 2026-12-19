@@ -536,3 +536,19 @@ fn key_65_scr_10_two_fingers_to_a_side() {
     assert_eq!(swipe(&mut w, 12.0, start, 120.0, 90.0), 1);
     assert_eq!(w.app().path, sub);
 }
+
+/// SET-01: with the settings of Luna 1.5.1 shared, a save writes what the
+/// user chose, not what it resolved to: an empty language («Del sistema»)
+/// and no theme stay so.
+#[test]
+fn set_01_a_save_keeps_follow_the_system() {
+    let mut w = window("ajustes-sistema", 2, &["a.txt"]);
+    w.app_mut().settings.set("look/language", "");
+    w.app_mut().settings.remove("look/theme");
+    w.click("a.txt", NONE);
+    w.key(egui::Modifiers::COMMAND, Key::H);
+    w.settle();
+    assert!(w.app().settings.bool("view/showHidden", false));
+    assert_eq!(w.app().settings.get("look/language"), Some(""));
+    assert_eq!(w.app().settings.get("look/theme"), None);
+}

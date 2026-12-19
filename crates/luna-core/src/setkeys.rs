@@ -122,7 +122,7 @@ pub fn decimal(ini: &Ini, key: &str) -> f64 {
 /// A text, or its default where the key is missing.
 pub fn text(ini: &Ini, key: &str) -> String {
     match (ini.get(key), kind(key)) {
-        (Some(v), _) => v.to_string(),
+        (Some(_), _) => ini.text(key),
         (None, Kind::Text(default)) => default.to_string(),
         (None, _) => String::new(),
     }

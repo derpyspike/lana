@@ -509,10 +509,13 @@ pub fn mime_dirs() -> Vec<PathBuf> {
     apps::XdgEnv::from_process().map(|env| env.mime_dirs()).unwrap_or_default()
 }
 
-/// Where Luna's settings live. While both versions coexist the Rust one keeps
-/// its own folder, so it cannot damage the settings of the C++ one.
+/// Where Luna's settings live: the file of Luna 1.5.1, `QSettings("luna",
+/// "luna")` (SET-01), which both versions share; `~/.config/luna/luna.conf`
+/// on Linux. On Windows and macOS Qt keeps it in the registry and in a
+/// property list, which luna-rs does not read: there it is an INI of the
+/// same name in the user's settings folder.
 pub fn config_file() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join("luna-rs").join("luna.conf"))
+    Some(dirs::config_dir()?.join("luna").join("luna.conf"))
 }
 
 /// The user's cache folder (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%`, the
@@ -729,9 +732,9 @@ mod tests {
     }
 
     #[test]
-    fn settings_have_their_own_folder() {
+    fn settings_are_luna_1_5_1_s() {
         if let Some(f) = config_file() {
-            assert!(f.ends_with("luna-rs/luna.conf"));
+            assert!(f.ends_with("luna/luna.conf"), "{}", f.display());
         }
     }
 }

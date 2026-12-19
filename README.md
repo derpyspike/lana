@@ -237,13 +237,13 @@ Los ajustes se guardan en `~/.config/luna/luna.conf`.
 
 Un Luna nuevo, escrito en Rust y sin código inseguro propio (`unsafe_code = "forbid"`),
 que parte de [docs/REQUISITOS-RUST.md](docs/REQUISITOS-RUST.md). El programa se llama
-`luna-rs` y guarda sus ajustes aparte (`~/.config/luna-rs/luna.conf`), así que convive
-con el Luna instalado. Está en desarrollo: **no lo uses todavía para trabajar.**
+`luna-rs` y comparte los ajustes del Luna instalado (`~/.config/luna/luna.conf` en Linux):
+se pueden usar los dos, y cada uno guarda solo lo que cambia. Está en desarrollo: **no lo uses todavía para trabajar.**
 
 ```sh
 cargo run                 # abre luna-rs en la carpeta personal
 cargo run -- ~/Descargas  # o en la que le digas
-cargo test                # 742 pruebas
+cargo test                # 745 pruebas
 ```
 
 En Linux hacen falta las bibliotecas habituales de una ventana winit/glow (Wayland o

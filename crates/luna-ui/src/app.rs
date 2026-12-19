@@ -873,8 +873,9 @@ impl App {
 
     fn save_settings(&mut self) {
         let s = &mut self.settings;
-        s.set("look/theme", &self.theme.name);
-        s.set("look/language", self.lang.code());
+        // Not the theme and the language shown: an empty one means «follow
+        // the system» (Luna 1.5.1's `language`), and writing what it resolved
+        // to would fix it. They are written where they are chosen.
         s.set("view/showHidden", self.filter.show_hidden);
         s.set("view/foldersFirst", self.order.folders_first);
         s.set("view/sortColumn", self.order.column.setting());
@@ -897,6 +898,7 @@ impl App {
     fn set_theme(&mut self, ctx: &egui::Context, name: &str) {
         self.theme = theme::find(&self.themes, name);
         look::apply(ctx, &self.theme);
+        self.settings.set("look/theme", &self.theme.name);
         self.save_settings();
     }
 

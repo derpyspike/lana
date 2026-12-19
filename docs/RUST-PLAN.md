@@ -16,7 +16,7 @@ Checked on 18 December 2026 against Luna 1.5.1 (`d22489b`).
 | Systems | Linux, then Windows | Linux, Windows **and macOS** | Asked for. Everything used so far builds on the three. |
 | `unsafe` | not mentioned | `unsafe_code = "forbid"` for the whole workspace | Any exception has to be made in one crate, on purpose, where it can be reviewed. |
 | Themes | Omarchy's, live | Omarchy's live theme **plus 56 built in** | Outside Omarchy there is no desktop theme to follow. See *Themes*. |
-| Settings file | reuse `~/.config/luna/luna.conf` | same format, in `luna-rs/luna.conf` for now | Decision 3 of part K is still open; a development build must not be able to damage the real settings. |
+| Settings file | reuse `~/.config/luna/luna.conf` | `~/.config/luna/luna.conf` on Linux since 2026-12-19, shared with Luna 1.5.1 (Qt's text quoting, saves like `sync()`); an INI of its own on Windows and macOS | See DECISIONS.md. |
 | Executable | `luna` | `luna-rs` | So both versions can be installed side by side. |
 
 The crate layout is the one proposed in B.1: `luna-core` (no interface),
@@ -229,7 +229,7 @@ hang from «Ajustes» in the menu meanwhile).
 Tests are named after the requirement they check (`mod_40_order_in_spanish`).
 
 ```sh
-cargo test          # 742 tests (two more, which use the real trash and clipboard, only with `-- --ignored`)
+cargo test          # 745 tests (two more, which use the real trash and clipboard, only with `-- --ignored`)
 cargo run           # opens luna-rs in your home folder
 ```
 
