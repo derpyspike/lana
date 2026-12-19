@@ -34,6 +34,9 @@ use ui_search::Restored as _;
 /// the desktop's font can make them bigger or smaller (THM-17, THM-21).
 const TEXT: f32 = 12.0;
 const SIDE_TEXT: f32 = 10.67;
+/// macOS: the room the window's three buttons take at the left of the header
+/// (from the window's edge they end near 70 px; the header starts at 6).
+const MAC_WINDOW_BUTTONS: f32 = 70.0;
 /// `view/iconZoom` and `view/listZoom` (PAN-31).
 const ICON_SIZES: [f32; 6] = [32.0, 48.0, 64.0, 96.0, 128.0, 192.0];
 const LIST_ICON_SIZES: [f32; 4] = [16.0, 22.0, 32.0, 48.0];
@@ -2809,7 +2812,24 @@ impl App {
     /// against the right edge; the path takes what is left.
     fn header(&mut self, ui: &mut egui::Ui) {
         let h = self.toolbar_icon() + 16.0; // WIN-23
-        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+        let (mut rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
+        // macOS: the window has no title bar (see `run`), so its three
+        // buttons sit here and the header's empty space moves the window.
+        // Made first, so every button and the path bar are above it.
+        if cfg!(target_os = "macos") {
+            let moving = ui.interact(rect, ui.scope_id().with("mover"), Sense::click_and_drag());
+            if moving.drag_started_by(egui::PointerButton::Primary) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            }
+            if moving.double_clicked() {
+                let zoomed = ui.input(|i| i.viewport().maximized.unwrap_or(false));
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Maximized(!zoomed));
+            }
+            // The buttons are gone in full screen.
+            if !ui.input(|i| i.viewport().fullscreen.unwrap_or(false)) {
+                rect.min.x += MAC_WINDOW_BUTTONS;
+            }
+        }
         let window_w = self.window_w; // (as cards the header is narrower than the window)
         let narrow = window_w < 560.0; // WIN-25, WIN-26
         let name = self.galley(ui.painter(), "Luna", self.ui_text(), c(self.theme.fg), BOLD);

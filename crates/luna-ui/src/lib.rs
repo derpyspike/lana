@@ -90,6 +90,10 @@ pub fn run(start: Vec<PathBuf>) -> Result<(), String> {
         .with_app_id("luna-rs")
         .with_inner_size([1100.0, 700.0])
         .with_min_inner_size([480.0, 320.0]);
+    // macOS: no title bar of its own; the window's buttons sit on Luna's
+    // header, which leaves room for them and moves the window (`header`).
+    #[cfg(target_os = "macos")]
+    let viewport = viewport.with_fullsize_content_view(true).with_titlebar_shown(false).with_title_shown(false);
     let options = eframe::NativeOptions {
         viewport,
         // Ctrl+C, X and V come as keys, for Luna to decide: files in the
