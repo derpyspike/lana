@@ -210,6 +210,28 @@ impl Pixels {
     }
 }
 
+/// Luna's icon for the window, which on macOS is the one of the Dock. There
+/// the rounded square of the logo (240 of 256) is drawn smaller, as the
+/// system's own icons are (824 of 1024).
+pub(crate) fn window_icon() -> Option<egui::IconData> {
+    const PX: usize = 512;
+    let inner = if cfg!(target_os = "macos") { 440 } else { PX };
+    let logo = render_svg(LOGO, inner as u32)?; // premultiplied
+    let at = (PX - inner) / 2;
+    let mut rgba = vec![0; PX * PX * 4];
+    for (k, p) in logo.rgba.chunks_exact(4).enumerate() {
+        let (x, y) = (at + k % inner, at + k / inner);
+        let i = (y * PX + x) * 4;
+        let pixel = egui::Color32::from_rgba_premultiplied(p[0], p[1], p[2], p[3]);
+        rgba[i..i + 4].copy_from_slice(&pixel.to_srgba_unmultiplied());
+    }
+    Some(egui::IconData {
+        rgba,
+        width: PX as u32,
+        height: PX as u32,
+    })
+}
+
 /// An SVG drawn into a square of `px` pixels.
 fn render_svg(data: &[u8], px: u32) -> Option<Pixels> {
     use resvg::{tiny_skia, usvg};

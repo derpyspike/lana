@@ -90,6 +90,12 @@ pub fn run(start: Vec<PathBuf>) -> Result<(), String> {
         .with_app_id("luna-rs")
         .with_inner_size([1100.0, 700.0])
         .with_min_inner_size([480.0, 320.0]);
+    // Luna's own, not eframe's (the Dock's on macOS, where there is no
+    // .desktop file to give it).
+    let viewport = match icons::window_icon() {
+        Some(icon) => viewport.with_icon(icon),
+        None => viewport,
+    };
     // macOS: no title bar of its own; the window's buttons sit on Luna's
     // header, which leaves room for them and moves the window (`header`).
     #[cfg(target_os = "macos")]
