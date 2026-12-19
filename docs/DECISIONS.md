@@ -218,9 +218,12 @@ looked over and corrected.
   still `luna-rs` (not taking Luna's binary name yet).
 - **On macOS the window's buttons sit on Luna's header** (from Jenny's Mac
   session): no title bar of its own (full size content view, title bar and
-  title hidden); the header keeps 70 px for the three buttons except in
-  full screen, its empty space moves the window and a double click zooms
-  it. Luna's logo is the window's icon on every system, drawn smaller on
+  title hidden), but an empty unified toolbar, so the system draws the
+  three buttons in the middle of a 52 px bar as Finder does; the header is
+  as tall there and keeps 82 px for them except in full screen, its empty
+  space moves the window and a double click zooms it. The AppKit calls come
+  from `objc2-app-kit` (macOS only, already in the tree through winit, safe
+  calls: `unsafe_code` stays forbidden). Luna's logo is the window's icon on every system, drawn smaller on
   macOS as the system's own icons are; before the program runs the Dock
   has no icon for it, which needs a `Luna.app` bundle.
 - **Icon names that differ only in case are gone**: Yaru came with
