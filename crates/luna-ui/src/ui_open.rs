@@ -15,6 +15,8 @@ use std::ffi::OsString;
 mod dialogs;
 #[path = "ui_open_props.rs"]
 mod props;
+#[path = "ui_open_taildrop.rs"]
+mod taildrop;
 #[cfg(test)]
 #[path = "ui_open_tests.rs"]
 mod tests;
@@ -107,10 +109,8 @@ pub(super) struct State {
     /// The tests: what `niri msg --json` would answer (workspaces,
     /// windows). With it niri is «there».
     pub(super) niri: Option<(String, String)>,
-    /// Taildrop's devices for the submenu that is open, as the workspaces.
-    taildrop: Option<Vec<luna_platform::tailscale::Device>>,
-    taildrop_for: Option<(PathBuf, u64)>,
-    taildrop_rx: Option<Receiver<Vec<luna_platform::tailscale::Device>>>,
+    /// «Enviar con Taildrop», when it is open.
+    pub(super) taildrop: Option<taildrop::Taildrop>,
     /// What each sending ended with, to be told.
     taildrop_notes: Vec<Receiver<String>>,
     /// The tests: what `tailscale file cp --targets` would answer. With it
@@ -140,11 +140,8 @@ pub(super) enum Act {
     DiskUsage(PathBuf),
     /// MNU-33: with their default applications, on that workspace.
     Workspace { files: Vec<PathBuf>, id: i64 },
-    /// Sent with Taildrop to a device of the tailnet.
-    Taildrop {
-        files: Vec<PathBuf>,
-        device: luna_platform::tailscale::Device,
-    },
+    /// «Enviar con Taildrop…»: its window, for these files.
+    TaildropOpen(Vec<PathBuf>),
     /// PRO-01.
     Properties(Vec<PathBuf>),
     /// MNU-31: into a folder.
@@ -159,7 +156,7 @@ impl App {
         match act {
             Act::OpenWith { id, files } => self.ui_open_with_app(&id, &files),
             Act::Workspace { files, id } => self.ui_open_on_workspace(files, id),
-            Act::Taildrop { files, device } => self.ui_open_taildrop_send(files, device),
+            Act::TaildropOpen(files) => self.ui_open_taildrop_open(ctx, files),
             Act::OtherApp { files, always } => self.ui_open_other_app(files, always),
             Act::Terminal(dir) => {
                 let launch = self.ui_open_launcher().terminal_here(&dir);
@@ -194,10 +191,7 @@ impl App {
             self.ui_open.workspaces = Some(found);
             self.ui_open.workspaces_rx = None;
         }
-        if let Some(found) = self.ui_open.taildrop_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
-            self.ui_open.taildrop = Some(found);
-            self.ui_open.taildrop_rx = None;
-        }
+        self.ui_open_taildrop_take();
         let mut told = None;
         self.ui_open.taildrop_notes.retain(|rx| match rx.try_recv() {
             Ok(note) => {
@@ -466,6 +460,10 @@ impl App {
     /// Before the keys of the window. `true` when a dialog of this file is
     /// open and the keys are its own.
     pub(super) fn ui_open_keys(&mut self, ctx: &egui::Context) -> bool {
+        if self.ui_open.taildrop.is_some() {
+            self.ui_open_taildrop_keys(ctx);
+            return true;
+        }
         let s = &self.ui_open;
         if s.open_with.is_some() || !s.programs.is_empty() || s.picker.is_some() {
             return true;
@@ -545,7 +543,12 @@ impl App {
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, true, text));
         egui::containers::menu::SubMenu::new().show(ui, &resp, |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
+            // Its rows take the width there is: unbounded, the submenu came
+            // out as wide as the menu, found no room beside it and was put
+            // below its row, over the menu's own rows, where it then stayed
+            // open (the pointer was over it, not over the menu).
             ui.set_min_width(250.0);
+            ui.set_max_width(340.0);
             content(self, ui)
         });
     }
@@ -627,62 +630,15 @@ impl App {
         self.ui_open_program("tailscale")
     }
 
-    /// «Enviar con Taildrop»: the devices of the tailnet that may take
-    /// files, asked for when the submenu opens; those not on line shown,
-    /// but not offered. Only files: Taildrop sends no folders.
+    /// «Enviar con Taildrop…»: its window, where the device is searched
+    /// for. Only files: Taildrop sends no folders.
     fn ui_open_taildrop_menu(&mut self, ui: &mut egui::Ui, files: &[PathBuf]) {
         if !self.ui_open_tailscale() || files.is_empty() || !files.iter().all(|f| f.is_file()) {
             return;
         }
-        let files = files.to_vec();
-        self.ui_open_submenu(ui, "network", self.t("Enviar con Taildrop"), |app, ui| {
-            app.ui_open_taildrop_ask(ui.ctx(), &files[0]);
-            let Some(found) = app.ui_open.taildrop.clone() else {
-                app.menu_row(ui, "", app.t("Buscando dispositivos…"), "", false);
-                return;
-            };
-            if found.is_empty() {
-                app.menu_row(ui, "", app.t("Ningún dispositivo"), "", false);
-            }
-            for device in found {
-                let label = if device.online {
-                    device.name.clone()
-                } else {
-                    fill(app.t("%1 (desconectado)"), &[&device.name])
-                };
-                if app.menu_row(ui, "", &label, "", device.online) {
-                    app.acts.push(super::Act::UiOpen(Act::Taildrop { files: files.clone(), device }));
-                }
-            }
-        });
-    }
-
-    /// The devices, asked once each time the submenu opens (5 s at most),
-    /// never on the interface's thread.
-    fn ui_open_taildrop_ask(&mut self, ctx: &egui::Context, first: &Path) {
-        let frame = ctx.cumulative_pass_nr();
-        let shown = matches!(&self.ui_open.taildrop_for, Some((path, at)) if path == first && frame <= at + 1);
-        self.ui_open.taildrop_for = Some((first.to_owned(), frame));
-        if shown {
-            return;
+        if self.menu_row(ui, "network", self.t("Enviar con Taildrop…"), "", true) {
+            self.acts.push(super::Act::UiOpen(Act::TaildropOpen(files.to_vec())));
         }
-        self.ui_open.taildrop = None;
-        if let Some(targets) = &self.ui_open.tailscale {
-            self.ui_open.taildrop = Some(luna_platform::tailscale::read_targets(targets));
-            return;
-        }
-        let (tx, rx) = channel();
-        self.ui_open.taildrop_rx = Some(rx);
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let cmd = luna_core::proc::Cmd::new("tailscale").args(["file", "cp", "--targets"]);
-            let text = luna_core::proc::run(&cmd, None, Some(Duration::from_secs(5)), None)
-                .map(|out| out.stdout_text())
-                .unwrap_or_default();
-            if tx.send(luna_platform::tailscale::read_targets(&text)).is_ok() {
-                ctx.request_repaint();
-            }
-        });
     }
 
     /// Sends `files` with `tailscale file cp`, on a thread for as long as
@@ -1063,6 +1019,7 @@ impl App {
         self.ui_open_program_dialog(ctx);
         self.ui_open_with_dialog(ctx);
         self.ui_open_picker_dialog(ctx);
+        self.ui_open_taildrop_window(ctx);
     }
 }
 

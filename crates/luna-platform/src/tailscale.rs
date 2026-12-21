@@ -12,6 +12,31 @@ pub struct Device {
     pub name: String,
     pub address: String,
     pub online: bool,
+    /// For one off line: how long ago it was last seen, in hours.
+    pub seen_hours: Option<u64>,
+}
+
+/// «4033h15m0s» (Go's way of writing a duration) in whole hours.
+fn hours(text: &str) -> Option<u64> {
+    let mut total = 0f64;
+    let mut number = String::new();
+    let mut any = false;
+    for ch in text.chars() {
+        if ch.is_ascii_digit() || ch == '.' {
+            number.push(ch);
+            continue;
+        }
+        let n: f64 = number.parse().ok()?;
+        number.clear();
+        total += match ch {
+            'h' => n,
+            'm' => n / 60.0,
+            's' => n / 3600.0,
+            _ => return None,
+        };
+        any = true;
+    }
+    (any && number.is_empty()).then_some(total as u64)
 }
 
 /// The devices of `tailscale file cp --targets`: one a line, «address
@@ -27,16 +52,42 @@ pub fn read_targets(text: &str) -> Vec<Device> {
             if address.is_empty() || name.is_empty() {
                 return None;
             }
-            let online = !parts.any(|p| p.trim_start().starts_with("offline"));
+            let status = parts.map(str::trim).find(|p| p.starts_with("offline"));
+            let seen_hours = status
+                .and_then(|s| s.split("last seen ").nth(1))
+                .and_then(|s| hours(s.trim_end_matches(" ago").trim()));
             Some(Device {
                 name: name.to_string(),
                 address: address.to_string(),
-                online,
+                online: status.is_none(),
+                seen_hours,
             })
         })
         .collect();
     out.sort_by(|a, b| b.online.cmp(&a.online).then_with(|| a.name.cmp(&b.name)));
     out
+}
+
+/// The devices `text` finds, as places in `devices`: every word of it in
+/// the name or the address, case aside; those whose name begins with the
+/// first word go first. With `online_only`, the others are left out.
+pub fn matching(devices: &[Device], text: &str, online_only: bool) -> Vec<usize> {
+    let words: Vec<String> = text.split_whitespace().map(str::to_lowercase).collect();
+    let mut found: Vec<(bool, usize)> = devices
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| d.online || !online_only)
+        .filter(|(_, d)| {
+            let (name, address) = (d.name.to_lowercase(), d.address.to_lowercase());
+            words.iter().all(|w| name.contains(w.as_str()) || address.contains(w.as_str()))
+        })
+        .map(|(i, d)| {
+            let starts = words.first().is_some_and(|w| d.name.to_lowercase().starts_with(w.as_str()));
+            (!starts, i)
+        })
+        .collect();
+    found.sort();
+    found.into_iter().map(|(_, i)| i).collect()
 }
 
 /// `tailscale file cp` of `files` to `device`. The device by its address:
@@ -86,8 +137,30 @@ mod tests {
         let names: Vec<(&str, bool)> = d.iter().map(|d| (d.name.as_str(), d.online)).collect();
         assert_eq!(names, [("applejack", true), ("articuno", true), ("bidoof", true), ("aquana", false)]);
         assert_eq!(d[0].address, "100.101.30.120");
+        assert_eq!((d[0].seen_hours, d[3].seen_hours), (None, Some(4033)));
+        assert_eq!(hours("1h30m0s"), Some(1));
+        assert_eq!(hours("59m59.5s"), Some(0));
+        assert_eq!(hours("26h0m0s"), Some(26));
+        assert_eq!(hours("soon"), None);
+        assert_eq!(hours("5"), None);
         assert!(read_targets("").is_empty());
         assert!(read_targets("not a device\n").is_empty());
+    }
+
+    #[test]
+    fn taildrop_s_search() {
+        let d = read_targets(TARGETS); // applejack articuno bidoof aquana(off)
+        let names = |found: Vec<usize>| found.into_iter().map(|i| d[i].name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(matching(&d, "", true)), ["applejack", "articuno", "bidoof"]);
+        assert_eq!(names(matching(&d, "", false)), ["applejack", "articuno", "bidoof", "aquana"]);
+        // In the name, those beginning with it first; the address counts too.
+        assert_eq!(names(matching(&d, "ck", true)), ["applejack"]);
+        assert_eq!(names(matching(&d, "a", false)), ["applejack", "articuno", "aquana"], "bidoof has no «a»");
+        assert_eq!(names(matching(&d, "100.72", true)), ["articuno"]);
+        assert_eq!(names(matching(&d, "AQU", true)), Vec::<String>::new());
+        assert_eq!(names(matching(&d, "AQU", false)), ["aquana"]);
+        // Every word must be there.
+        assert_eq!(names(matching(&d, "a 101", false)), ["applejack"]);
     }
 
     #[test]

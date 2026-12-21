@@ -565,25 +565,60 @@ fn mnu_33_open_on_another_workspace_on_niri() {
     );
 }
 
-/// Taildrop: the devices that may take files, those on line first; one
-/// off line is shown but not offered; the files go to the device's address.
+/// The menu's «Enviar con Taildrop…», through the accessibility tree: with
+/// the menu open under the pointer, «Abrir con»'s submenu opens over the
+/// middle of the row, where a pointer click would land.
+fn send_row(w: &mut Window) {
+    w.h.get_by_label("Enviar con Taildrop…").click_accesskit();
+    w.h.step();
+    w.h.step();
+    w.settle();
+}
+
+/// «Enviar con Taildrop…»: a window where the device is searched for,
+/// only those on line unless asked; Intro sends to the chosen one, by its
+/// address; one off line is never sent to.
 #[test]
 fn taildrop_sends_files_to_a_device() {
     // Without Tailscale: no such row.
     let (mut w, _) = with_apps("taildrop-none", &["a.txt"]);
     menu(&mut w, "a.txt");
-    assert!(w.h.query_by_label("Enviar con Taildrop").is_none());
+    assert!(w.h.query_by_label("Enviar con Taildrop…").is_none());
     let (mut w, _) = with_apps("taildrop", &["a.txt"]);
-    w.app_mut().ui_open.tailscale = Some("100.1.1.1\tzapdos\n100.2.2.2\taquana\toffline; last seen 3h ago\n100.3.3.3\tarticuno\n".to_string());
+    w.app_mut().ui_open.tailscale =
+        Some("100.1.1.1\tzapdos\n100.2.2.2\taquana\toffline; last seen 75h0m0s ago\n100.3.3.3\tarticuno\n100.4.4.4\tarbok\n".to_string());
     let w = &mut w;
     menu(w, "a.txt");
-    w.button("Enviar con Taildrop");
-    w.h.step();
-    w.h.get_by_label("aquana (desconectado)");
-    w.button("articuno");
+    send_row(w);
+    w.h.get_by_label_contains("zapdos");
+    assert!(w.h.query_by_label_contains("aquana").is_none(), "only those on line");
+    w.h.get_by_label("Solo los conectados").click();
+    w.settle();
+    w.h.get_by_label("aquana  —  100.2.2.2 · desconectado, visto hace 3 días");
+    // Searched: «ar» finds arbok and articuno, the ones on line.
+    w.h.get_by_label("Solo los conectados").click();
+    w.type_text("ar");
+    w.settle();
+    assert!(w.h.query_by_label_contains("zapdos").is_none());
+    w.key(NONE, Key::ArrowDown);
+    w.key(NONE, Key::Enter);
+    w.settle();
     let a = w.dir.join("a.txt");
     let argv: Vec<std::ffi::OsString> = ["tailscale", "file", "cp", &a.to_string_lossy(), "100.3.3.3:"].iter().map(Into::into).collect();
     assert_eq!(launched(w), [Launch { argv, dir: w.dir.clone() }]);
+    assert!(w.app().ui_open.taildrop.is_none(), "closed");
+    // One off line is not sent to, not even with Intro.
+    menu(w, "a.txt");
+    send_row(w);
+    w.h.get_by_label("Solo los conectados").click();
+    w.type_text("aquana");
+    w.settle();
+    w.key(NONE, Key::Enter);
+    w.settle();
+    assert_eq!(launched(w).len(), 1);
+    w.key(NONE, Key::Escape);
+    w.settle();
+    assert!(w.app().ui_open.taildrop.is_none());
 }
 
 #[test]
