@@ -303,3 +303,13 @@ looked over and corrected.
   in from other programs become bookmarks the same way. Test
   `sid_29_a_folder_let_go_on_the_bookmarks_header`; seen in a headless
   window with a real drag.
+- **Taildrop receiving**: on by default (`taildrop/receive`, in
+  Comportamiento), as on Tailscale's other systems: Taildrop only carries
+  files between the same user's devices. Into `~/Downloads/Taildrop`, a
+  number added to a name already there. `tailscale file get --wait`
+  without `--loop`, one after another: Tailscale does not say what it
+  wrote, so the folder is listed before and after each; and one left
+  running by a Lana that crashed takes one lot and ends, instead of
+  emptying the inbox for ever. A failure (no operator, Tailscale down) is
+  told once in the status bar and tried again each minute; no Tailscale,
+  no receiving.

@@ -99,4 +99,11 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("Enviado a %1.", "Sent to %1."),
     ("Enviando a %1…", "Sending to %1…"),
     ("No se pudo enviar a %1: %2", "Could not send to %1: %2"),
+    (
+        "Recibir lo que llegue por Taildrop (en Descargas/Taildrop)",
+        "Receive what comes by Taildrop (into Downloads/Taildrop)",
+    ),
+    ("Recibido por Taildrop: %1", "Received by Taildrop: %1"),
+    ("Recibidos por Taildrop: %1 archivos", "Received by Taildrop: %1 files"),
+    ("Taildrop no puede recibir: %1", "Taildrop cannot receive: %1"),
 ];

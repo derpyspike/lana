@@ -116,6 +116,10 @@ pub(super) struct State {
     /// The tests: what `tailscale file cp --targets` would answer. With it
     /// Tailscale is «there».
     pub(super) tailscale: Option<String>,
+    /// Taildrop's receiving, while `taildrop/receive` is on and Tailscale
+    /// is there; `inbox_on` is the setting as last seen.
+    inbox: Option<taildrop::Inbox>,
+    inbox_on: bool,
 }
 
 /// The compositors that can open a file on another workspace.
@@ -192,6 +196,7 @@ impl App {
             self.ui_open.workspaces_rx = None;
         }
         self.ui_open_taildrop_take();
+        self.ui_open_inbox(ctx);
         let mut told = None;
         self.ui_open.taildrop_notes.retain(|rx| match rx.try_recv() {
             Ok(note) => {

@@ -800,6 +800,7 @@ impl App {
                     "En la vista previa de una canción, escuchar 30 segundos de la mitad",
                 );
             }
+            app.check(ui, "taildrop/receive", "Recibir lo que llegue por Taildrop (en Descargas/Taildrop)");
             app.choice(
                 ui,
                 "behavior/executableText",

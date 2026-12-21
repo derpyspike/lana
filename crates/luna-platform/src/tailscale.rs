@@ -104,14 +104,34 @@ pub fn inbox_folder(downloads: &Path) -> PathBuf {
     downloads.join("Taildrop")
 }
 
-/// `tailscale file get` that waits for files and keeps taking them into
-/// `folder`, a number added to a name already there.
+/// Where what is sent here goes: Taildrop in the user's Downloads (in the
+/// home's «Downloads» where the system names none, as the sidebar does).
+pub fn inbox() -> Option<PathBuf> {
+    let downloads = dirs::download_dir().or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))?;
+    Some(inbox_folder(&downloads))
+}
+
+/// `tailscale file get` that waits until something has come and takes it
+/// into `folder`, a number added to a name already there. Without
+/// `--loop`: it ends after each time, so the window sees what came by
+/// the folder (Tailscale does not say), and one left running by a window
+/// that died takes one lot and ends too.
 pub fn receive(folder: &Path) -> Vec<OsString> {
-    let mut argv: Vec<OsString> = ["tailscale", "file", "get", "--wait", "--loop", "--conflict=rename"]
-        .map(OsString::from)
-        .to_vec();
+    let mut argv: Vec<OsString> = ["tailscale", "file", "get", "--wait", "--conflict=rename"].map(OsString::from).to_vec();
     argv.push(folder.as_os_str().to_owned());
     argv
+}
+
+/// The names in `folder` now (none if it cannot be read).
+pub fn names_in(folder: &Path) -> std::collections::BTreeSet<OsString> {
+    std::fs::read_dir(folder)
+        .map(|d| d.flatten().map(|e| e.file_name()).collect())
+        .unwrap_or_default()
+}
+
+/// What is in `after` and was not in `before`, by name.
+pub fn arrived(before: &std::collections::BTreeSet<OsString>, after: &std::collections::BTreeSet<OsString>) -> Vec<OsString> {
+    after.difference(before).cloned().collect()
 }
 
 /// What `tailscale` said on failing, in one line: its last line that says
@@ -123,6 +143,17 @@ pub fn reason(stderr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn taildrop_s_inbox() {
+        let argv = receive(Path::new("/home/j/Downloads/Taildrop"));
+        assert_eq!(argv, ["tailscale", "file", "get", "--wait", "--conflict=rename", "/home/j/Downloads/Taildrop"]);
+        let set = |names: &[&str]| names.iter().map(OsString::from).collect::<std::collections::BTreeSet<_>>();
+        let came = arrived(&set(&["a.txt", "b.txt"]), &set(&["a.txt", "b.txt", "foto.jpg", "a (1).txt"]));
+        assert_eq!(came, ["a (1).txt", "foto.jpg"]);
+        assert!(arrived(&set(&["a.txt"]), &set(&[])).is_empty());
+        assert!(names_in(Path::new("/no/such/folder")).is_empty());
+    }
 
     /// As Tailscale 1.106 prints it.
     const TARGETS: &str = "100.101.30.120\tapplejack\n\
@@ -173,19 +204,7 @@ mod tests {
         );
         let inbox = inbox_folder(Path::new("/home/j/Downloads"));
         assert_eq!(inbox, Path::new("/home/j/Downloads/Taildrop"));
-        assert_eq!(
-            receive(&inbox),
-            [
-                "tailscale",
-                "file",
-                "get",
-                "--wait",
-                "--loop",
-                "--conflict=rename",
-                "/home/j/Downloads/Taildrop"
-            ]
-            .map(OsString::from)
-        );
+        // `receive` itself: in `taildrop_s_inbox`.
         assert_eq!(reason("\nprogress\nfailed: device offline\n\n"), "failed: device offline");
     }
 }
