@@ -314,14 +314,6 @@ pub fn recent_xbel() -> Option<PathBuf> {
     Some(dirs::data_dir()?.join("recently-used.xbel"))
 }
 
-/// The settings file of Luna 1.5.1, where it keeps its tags, starred items
-/// and recent files (`[tags]`, `[starred]`, `[recent]`): what GEN-12 asks
-/// the Rust version to share. See [`config_file`] for where the rest lives
-/// meanwhile.
-pub fn luna_1_config_file() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join("luna").join("luna.conf"))
-}
-
 /// The name of the user with that number, as the Owner column shows it.
 #[cfg(unix)]
 pub fn user_name(uid: u32) -> Option<String> {
@@ -509,13 +501,49 @@ pub fn mime_dirs() -> Vec<PathBuf> {
     apps::XdgEnv::from_process().map(|env| env.mime_dirs()).unwrap_or_default()
 }
 
-/// Where Luna's settings live: the file of Luna 1.5.1, `QSettings("luna",
-/// "luna")` (SET-01), which both versions share; `~/.config/luna/luna.conf`
-/// on Linux. On Windows and macOS Qt keeps it in the registry and in a
-/// property list, which luna-rs does not read: there it is an INI of the
-/// same name in the user's settings folder.
+/// Where Lana's settings live: `lana/lana.conf` in the user's settings
+/// folder (`~/.config/lana/lana.conf` on Linux), in the format of Luna
+/// 1.5.1's `QSettings("luna", "luna")` (SET-01) but a file of its own, so
+/// the two programs never change each other's settings.
 pub fn config_file() -> Option<PathBuf> {
-    Some(dirs::config_dir()?.join("luna").join("luna.conf"))
+    Some(dirs::config_dir()?.join("lana").join("lana.conf"))
+}
+
+/// Lana's first start: what Luna 1.5.1 left in the user's settings folder
+/// is copied, its settings file and its actions (`luna/acciones`). Nothing
+/// is copied once Lana has a settings file, nor when Luna has none; Luna's
+/// own files are only read. `Ok(true)` when the settings were copied.
+pub fn adopt_luna() -> std::io::Result<bool> {
+    match dirs::config_dir() {
+        Some(home) => adopt_luna_in(&home),
+        None => Ok(false),
+    }
+}
+
+fn adopt_luna_in(config_home: &std::path::Path) -> std::io::Result<bool> {
+    let (luna, lana) = (config_home.join("luna"), config_home.join("lana"));
+    let (from, to) = (luna.join("luna.conf"), lana.join("lana.conf"));
+    if to.exists() || !from.is_file() {
+        return Ok(false);
+    }
+    std::fs::create_dir_all(&lana)?;
+    // Actions first: if the copy stops half way, the next start tries again.
+    let (actions, ours) = (luna.join("acciones"), lana.join("acciones"));
+    if actions.is_dir() && !ours.exists() {
+        std::fs::create_dir_all(&ours)?;
+        for entry in std::fs::read_dir(&actions)? {
+            let entry = entry?;
+            if entry.file_type()?.is_file() {
+                // (std's copy keeps the permissions: an executable action stays one.)
+                std::fs::copy(entry.path(), ours.join(entry.file_name()))?;
+            }
+        }
+    }
+    // Through a temporary name, so a half copy is never taken for the file.
+    let part = lana.join(".lana.conf.part");
+    std::fs::copy(&from, &part)?;
+    std::fs::rename(&part, &to)?;
+    Ok(true)
 }
 
 /// The user's cache folder (`$XDG_CACHE_HOME`, `%LOCALAPPDATA%`, the
@@ -530,7 +558,7 @@ pub fn user_cache() -> Option<PathBuf> {
 pub fn thumbnail_cache() -> Option<PathBuf> {
     let cache = dirs::cache_dir()?;
     Some(if cfg!(any(windows, target_os = "macos")) {
-        cache.join("luna").join("thumbnails")
+        cache.join("lana").join("thumbnails")
     } else {
         cache.join("thumbnails")
     })
@@ -731,10 +759,66 @@ mod tests {
         }
     }
 
-    #[test]
-    fn settings_are_luna_1_5_1_s() {
-        if let Some(f) = config_file() {
-            assert!(f.ends_with("luna/luna.conf"), "{}", f.display());
+    /// A folder of the test's own, removed when it ends.
+    struct Scratch(PathBuf);
+    impl Scratch {
+        fn new(name: &str) -> Self {
+            let d = std::env::temp_dir().join(format!("lana-rs-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&d);
+            std::fs::create_dir_all(&d).unwrap();
+            Scratch(d)
         }
+        fn path(&self) -> &std::path::Path {
+            &self.0
+        }
+    }
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn settings_are_lana_s_own() {
+        if let Some(f) = config_file() {
+            assert!(f.ends_with(std::path::Path::new("lana").join("lana.conf")), "{}", f.display());
+        }
+    }
+
+    #[test]
+    fn lana_s_first_start_copies_luna_s_settings_and_actions() {
+        let home = Scratch::new("adopt");
+        let luna = home.path().join("luna");
+        std::fs::create_dir_all(luna.join("acciones")).unwrap();
+        std::fs::write(luna.join("luna.conf"), "[view]\nshowHidden=true\n").unwrap();
+        std::fs::write(luna.join("acciones").join("a-mp3"), "#!/bin/sh\n").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(luna.join("acciones").join("a-mp3"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert!(adopt_luna_in(home.path()).unwrap());
+        let lana = home.path().join("lana");
+        assert_eq!(std::fs::read_to_string(lana.join("lana.conf")).unwrap(), "[view]\nshowHidden=true\n");
+        assert!(!lana.join(".lana.conf.part").exists());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = std::fs::metadata(lana.join("acciones").join("a-mp3")).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o755);
+        }
+        // Luna's files are left as they were.
+        assert_eq!(std::fs::read_to_string(luna.join("luna.conf")).unwrap(), "[view]\nshowHidden=true\n");
+        // Once Lana has its file, nothing more is copied.
+        std::fs::write(lana.join("lana.conf"), "[view]\nshowHidden=false\n").unwrap();
+        assert!(!adopt_luna_in(home.path()).unwrap());
+        assert_eq!(std::fs::read_to_string(lana.join("lana.conf")).unwrap(), "[view]\nshowHidden=false\n");
+    }
+
+    #[test]
+    fn without_luna_lana_starts_from_nothing() {
+        let home = Scratch::new("adopt-none");
+        assert!(!adopt_luna_in(home.path()).unwrap());
+        assert!(!home.path().join("lana").exists());
     }
 }

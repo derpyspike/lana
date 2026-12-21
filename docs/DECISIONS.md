@@ -200,7 +200,8 @@ looked over and corrected.
   `pipewire` to the libraries and `rustPlatform.bindgenHook` (clang, for
   the crate's bindings) to the build and the dev shell. As in Luna's test
   builds, a debug build sends the clip to `LUNA_AUDIO_TARGET` when set.
-- **Luna 1.5.1's settings file** (Jenny): luna-rs now reads and writes
+- **Luna 1.5.1's settings file** (Jenny; replaced on 2026-12-21 by Lana's
+  own file, see below): luna-rs now reads and writes
   `~/.config/luna/luna.conf`, the file of `QSettings("luna", "luna")`. To
   share it safely: a text is written as Qt writes one (quoted when it has a
   comma, escaped), so Luna does not read it as a list; a save re-reads the
@@ -232,3 +233,22 @@ looked over and corrected.
   so a checkout there overwrote one and git showed it as changed for
   good. The lowercase names stay: they are what those programs' desktop
   files ask for today. Luna 1.5.1's own tree has the same pairs.
+
+## 2026-12-21
+
+- **The fork is Lana** (Jenny): Julio's `main` became a Rust Luna of his
+  own (v0.9.0, Windows first), so ours goes on under its own name on the
+  branch `lana-rs`; `luna-rs` stays as it was, with what Julio merged. The
+  program and its names change: binary `lana-rs`, app id, desktop entry,
+  icon name, the portal (`lana-rs.portal`, `…desktop.lana_rs`), the
+  PipeWire node (`lana-preview`), `TERM_PROGRAM=lana`, the window's title
+  and header, «Acerca de Lana», which credits Luna and Julio. The crates
+  keep their names (`luna-core`…), and so do the requirement IDs, the
+  Luna logo and Julio's themes. Internal names (temporary files, threads,
+  fonts, the `luna=1` mark Luna Android looks for on the network) stay.
+- **Lana has its own settings** (Jenny): `lana/lana.conf` in the user's
+  settings folder, in Luna's format, replacing the shared file of
+  2026-12-19. On the first start (no `lana.conf` yet) Luna's `luna.conf`
+  and its `acciones` are copied; Luna's files are only read. Its caches
+  move to `lana/` too (`members`, `office`, the thumbnails on Windows and
+  macOS); the freedesktop thumbnail cache stays shared, as it is meant to.

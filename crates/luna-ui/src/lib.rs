@@ -28,7 +28,7 @@ pub fn chooser() -> i32 {
         let exe = match std::env::current_exe() {
             Ok(exe) => exe,
             Err(e) => {
-                eprintln!("luna-rs --chooser: {e}");
+                eprintln!("lana-rs --chooser: {e}");
                 return 1;
             }
         };
@@ -36,7 +36,7 @@ pub fn chooser() -> i32 {
     }
     #[cfg(not(all(target_os = "linux", feature = "chooser")))]
     {
-        eprintln!("luna-rs --chooser: this build has no file chooser");
+        eprintln!("lana-rs --chooser: this build has no file chooser");
         1
     }
 }
@@ -48,12 +48,12 @@ pub fn chooser_dialog() -> i32 {
     let mut text = String::new();
     let _ = std::io::stdin().read_to_string(&mut text);
     let Some(request) = luna_core::chooser::Request::decode(&text) else {
-        eprintln!("luna-rs --chooser-dialog: the request is not understood");
+        eprintln!("lana-rs --chooser-dialog: the request is not understood");
         return 1;
     };
     let viewport = egui::ViewportBuilder::default()
         .with_title(luna_core::chooser::title(request.kind, &request.title))
-        .with_app_id("luna-rs")
+        .with_app_id("lana-rs")
         .with_inner_size([980.0, 640.0])
         .with_min_inner_size([480.0, 320.0]);
     let options = eframe::NativeOptions {
@@ -65,7 +65,7 @@ pub fn chooser_dialog() -> i32 {
     let answer: Arc<std::sync::Mutex<Option<luna_core::chooser::Answer>>> = Arc::default();
     let slot = answer.clone();
     let shown = eframe::run_native(
-        "luna-rs",
+        "lana-rs",
         options,
         Box::new(move |cc| {
             let mut app = app::App::with_settings(&cc.egui_ctx, None, luna_platform::config_file());
@@ -74,7 +74,7 @@ pub fn chooser_dialog() -> i32 {
         }),
     );
     if let Err(e) = shown {
-        eprintln!("luna-rs --chooser-dialog: {e}");
+        eprintln!("lana-rs --chooser-dialog: {e}");
         return 1;
     }
     let answer = answer.lock().ok().and_then(|mut a| a.take());
@@ -87,9 +87,13 @@ pub fn chooser_dialog() -> i32 {
 /// Opens the window with a tab on each folder of `start` (with none, the
 /// last session or the user's home) and returns when it closes.
 pub fn run(start: Vec<PathBuf>) -> Result<(), String> {
+    // The first time, Luna 1.5.1's settings and actions are copied.
+    if let Err(e) = luna_platform::adopt_luna() {
+        eprintln!("lana-rs: could not copy Luna's settings: {e}");
+    }
     let viewport = egui::ViewportBuilder::default()
-        .with_title("Luna")
-        .with_app_id("luna-rs")
+        .with_title("Lana")
+        .with_app_id("lana-rs")
         .with_inner_size([1100.0, 700.0])
         .with_min_inner_size([480.0, 320.0]);
     // Luna's own, not eframe's (the Dock's on macOS, where there is no
@@ -125,7 +129,7 @@ pub fn run(start: Vec<PathBuf>) -> Result<(), String> {
     // MOD-16: the system's own list of file types, where it has one.
     luna_core::kind::use_database(luna_core::mime::MimeDb::load(&luna_platform::mime_dirs()));
     let mut window = eframe::create_native(
-        "luna-rs",
+        "lana-rs",
         options,
         Box::new(move |cc| {
             let _ = slot.set(cc.egui_ctx.clone());

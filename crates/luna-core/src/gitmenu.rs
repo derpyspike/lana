@@ -477,7 +477,7 @@ pub fn fetch(repo: &Repo, lang: Lang) -> Action {
 /// GIT-10.6: `stash push --include-untracked -m Luna`.
 pub fn stash(repo: &Repo, lang: Lang) -> Action {
     action(
-        vec![plain_cmd(repo, ["stash", "push", "--include-untracked", "-m", "Luna"])],
+        vec![plain_cmd(repo, ["stash", "push", "--include-untracked", "-m", "Lana"])],
         tr(lang, "Cambios guardados aparte").to_string(),
     )
 }
@@ -1084,7 +1084,7 @@ mod tests {
         assert_eq!(done(fetch(&r, Lang::Es)), (v(&["fetch", "--all", "--prune"]), "Remotos actualizados".into()));
         assert_eq!(
             done(stash(&r, Lang::Es)),
-            (v(&["stash", "push", "--include-untracked", "-m", "Luna"]), "Cambios guardados aparte".into())
+            (v(&["stash", "push", "--include-untracked", "-m", "Lana"]), "Cambios guardados aparte".into())
         );
         assert_eq!(done(stash_pop(&r, Lang::Es)), (v(&["stash", "pop"]), "Cambios recuperados".into()));
         let [remotes, current, branches, stashes] = info_cmds(&r);

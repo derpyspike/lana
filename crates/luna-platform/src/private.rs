@@ -12,7 +12,7 @@ pub const KEEP: Duration = Duration::from_secs(24 * 60 * 60);
 /// ARC-07: where copies of members go: `~/.cache/luna/members` on Linux,
 /// `%LOCALAPPDATA%\luna\members` on Windows, the caches folder on macOS.
 pub fn members_root() -> Option<PathBuf> {
-    Some(dirs::cache_dir()?.join("luna").join("members"))
+    Some(dirs::cache_dir()?.join("lana").join("members"))
 }
 
 /// ACT-01: `$XDG_CONFIG_HOME/luna/acciones`, `%APPDATA%\luna\acciones`.
@@ -21,7 +21,7 @@ pub fn actions_folder() -> Option<PathBuf> {
 }
 
 fn luna_actions_folder(config_home: &Path) -> PathBuf {
-    config_home.join("luna").join("acciones")
+    config_home.join("lana").join("acciones")
 }
 
 /// A folder only its owner may enter. On Windows a folder below the user's
@@ -145,7 +145,7 @@ mod tests {
     fn act_01_where_the_actions_are() {
         assert_eq!(
             luna_actions_folder(Path::new("/home/ana/.config")),
-            Path::new("/home/ana/.config/luna/acciones")
+            Path::new("/home/ana/.config/lana/acciones")
         );
     }
 }

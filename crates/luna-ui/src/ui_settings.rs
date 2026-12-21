@@ -470,7 +470,7 @@ impl App {
             let mut themes = vec![(String::new(), app.t("Seguir al sistema (%1)").replace("%1", &system))];
             themes.extend(installed.into_iter().map(|(name, ours)| {
                 let shown = if ours {
-                    app.t("%1 (incluido en Luna)").replace("%1", &name)
+                    app.t("%1 (incluido en Lana)").replace("%1", &name)
                 } else {
                     name.clone()
                 };
@@ -528,7 +528,7 @@ impl App {
             "up" => self.t("Carpeta superior").to_string(),
             "path" => self.t("Barra de ruta").to_string(),
             "search" => self.t("Buscar").to_string(),
-            "menu" => self.t("Luna (menú)").to_string(),
+            "menu" => self.t("Lana (menú)").to_string(),
             _ => format!("────  {}  ────", self.t("nuevo grupo")),
         }
     }
@@ -840,7 +840,7 @@ impl App {
             bottom: 16,
         });
         let mut close = false;
-        egui::Window::new(self.t("Ajustes de Luna"))
+        egui::Window::new(self.t("Ajustes de Lana"))
             .title_bar(false)
             .collapsible(false)
             .resizable(false)

@@ -52,11 +52,11 @@ fn theme_roots_marked() -> Vec<(PathBuf, bool)> {
     system.push("/usr/share/icons".into());
     v.extend(system.into_iter().map(|p| (p, false)));
     if let Some(exe) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_owned)) {
-        v.push((exe.join("../share/luna/icons"), true));
+        v.push((exe.join("../share/lana/icons"), true));
         v.push((exe.join("icons"), true)); // beside the program, as on Windows
         v.push((exe.join("../Resources/icons"), true)); // inside a macOS bundle
     }
-    v.extend(data.iter().map(|d| (d.join("luna/icons"), true)));
+    v.extend(data.iter().map(|d| (d.join("lana/icons"), true)));
     // A development build run from the source tree.
     v.push((Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/icons"), true));
     v.retain(|(p, _)| p.is_dir());

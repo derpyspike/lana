@@ -69,7 +69,7 @@ fn set_13_the_icon_theme_is_chosen_from_a_list() {
     open_list(&mut w);
     assert!(w.h.query_by_label("Seguir al sistema (Yaru)").is_some());
     assert!(w.h.query_by_label("Papirus").is_some());
-    w.button("Solo (incluido en Luna)");
+    w.button("Solo (incluido en Lana)");
     w.h.step();
     assert_eq!(w.app().settings.text("look/iconTheme"), "Solo");
     open_list(&mut w);
@@ -101,7 +101,7 @@ fn set_15_the_editor_of_the_header() {
     let layout = |w: &super::super::window_tests::Window| setkeys::toolbar::read(&w.app().settings).join(" ");
     assert_eq!(layout(&w), "menu | back forward up | path | search");
     // «Luna (menú)» is the first row: down one place, it goes after the separator.
-    w.button("Luna (menú)");
+    w.button("Lana (menú)");
     w.button("Bajar");
     assert_eq!(layout(&w), "menu back forward up | path | search", "a separator cannot come first (SET-06)");
     w.button("Restablecer");
@@ -164,7 +164,7 @@ fn set_06_the_header_follows_its_layout() {
     let x = |w: &super::super::window_tests::Window, label: &str| w.h.get_by_label(label).rect().center().x;
     // As Luna has it: the menu first, search at the right end.
     // (A button that cannot be pressed, like «Atrás» here, is not found.)
-    assert!(x(&w, "Menú de Luna") < x(&w, "Carpeta superior (Alt+↑)"));
+    assert!(x(&w, "Menú de Lana") < x(&w, "Carpeta superior (Alt+↑)"));
     assert!(x(&w, "Buscar (Ctrl+F)") > 800.0);
     // Search first, the menu last.
     let layout = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<String>>();
@@ -173,7 +173,7 @@ fn set_06_the_header_follows_its_layout() {
         .set_list("toolbar/layout", &layout(&["search", "|", "up", "|", "path", "|", "menu"]));
     w.h.step();
     assert!(x(&w, "Buscar (Ctrl+F)") < x(&w, "Carpeta superior (Alt+↑)"));
-    assert!(x(&w, "Menú de Luna") > 800.0);
+    assert!(x(&w, "Menú de Lana") > 800.0);
     // And what is hidden is not there.
     w.app_mut()
         .settings
@@ -279,7 +279,7 @@ fn mnu_70_win_31_the_menu_of_the_header() {
     assert_eq!(setkeys::int(&w.app().settings, "toolbar/style"), 2);
     assert!(w.h.query_by_label("Estilo de la barra").is_none(), "a choice closes it");
     // On the logo too; the size.
-    open(&mut w, "Menú de Luna");
+    open(&mut w, "Menú de Lana");
     w.button("Grandes");
     w.h.step();
     assert_eq!(setkeys::int(&w.app().settings, "toolbar/iconSize"), 2);
@@ -315,7 +315,7 @@ fn mnu_70_win_31_the_menu_of_the_header() {
     assert!(w.h.query_by_label("Estilo de la barra").is_none());
     w.key(NONE, egui::Key::Escape);
     // MNU-60: «Barra superior…» of Luna's menu opens it too.
-    w.h.get_by_label("Menú de Luna").click();
+    w.h.get_by_label("Menú de Lana").click();
     w.h.step();
     w.h.step();
     w.button("Barra superior…");

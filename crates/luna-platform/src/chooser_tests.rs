@@ -54,7 +54,7 @@ fn cho_17_20_21_turning_it_on_and_off_changes_only_the_line() {
     s.set_enabled(true, Lang::Es).unwrap();
     assert_eq!(
         std::fs::read_to_string(&file).unwrap(),
-        "[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=luna-rs;folio;gtk\n"
+        "[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=lana-rs;folio;gtk\n"
     );
     assert!(s.enabled());
     s.set_enabled(false, Lang::Es).unwrap();
@@ -80,7 +80,7 @@ fn cho_17_portals_conf_when_the_desktop_has_none() {
     s.set_enabled(true, Lang::Es).unwrap();
     assert_eq!(
         std::fs::read_to_string(s.config_dir.join("portals.conf")).unwrap(),
-        "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.FileChooser=luna-rs\n"
+        "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.FileChooser=lana-rs\n"
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -93,7 +93,7 @@ fn cho_20_without_a_file_of_ones_own_the_systems_is_the_start() {
     s.set_enabled(true, Lang::Es).unwrap();
     assert_eq!(
         std::fs::read_to_string(s.config_dir.join("hyprland-portals.conf")).unwrap(),
-        "[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=luna-rs\n"
+        "[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.FileChooser=lana-rs\n"
     );
     // The system's is left as it was.
     assert_eq!(

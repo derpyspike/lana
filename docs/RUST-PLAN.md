@@ -1,6 +1,6 @@
 # Luna in Rust — the plan as checked, and where the branch stands
 
-Branch `luna-rs`. The C++/Qt version in `src/` stays the released one until
+Branch `lana-rs` (Lana, based on Luna; `luna-rs` until 2026-12-21). The C++/Qt version in `src/` stays the released one until
 this reaches parity (PLAN-01). The full requirements are in
 [`REQUISITOS-RUST.md`](REQUISITOS-RUST.md); this file records what was
 checked against the code before starting, the decisions that differ from that
@@ -16,8 +16,8 @@ Checked on 18 December 2026 against Luna 1.5.1 (`d22489b`).
 | Systems | Linux, then Windows | Linux, Windows **and macOS** | Asked for. Everything used so far builds on the three. |
 | `unsafe` | not mentioned | `unsafe_code = "forbid"` for the whole workspace | Any exception has to be made in one crate, on purpose, where it can be reviewed. |
 | Themes | Omarchy's, live | Omarchy's live theme **plus 56 built in** | Outside Omarchy there is no desktop theme to follow. See *Themes*. |
-| Settings file | reuse `~/.config/luna/luna.conf` | `~/.config/luna/luna.conf` on Linux since 2026-12-19, shared with Luna 1.5.1 (Qt's text quoting, saves like `sync()`); an INI of its own on Windows and macOS | See DECISIONS.md. |
-| Executable | `luna` | `luna-rs` | So both versions can be installed side by side. |
+| Settings file | reuse `~/.config/luna/luna.conf` | `~/.config/lana/lana.conf` since 2026-12-21, Lana's own in Luna's format (Qt's text quoting, saves like `sync()`); copied from Luna's on the first start | See DECISIONS.md. |
+| Executable | `luna` | `lana-rs` | So both can be installed side by side; the program is Lana since 2026-12-21. |
 
 The crate layout is the one proposed in B.1: `luna-core` (no interface),
 `luna-platform` (what changes between systems), `luna-ui` (the only crate that
@@ -60,7 +60,7 @@ export XDG_RUNTIME_DIR=$HOME/.cache/luna-rig; mkdir -p -m 700 $XDG_RUNTIME_DIR
 unset WAYLAND_DISPLAY DISPLAY
 WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1 sway -c sway.conf &
 export WAYLAND_DISPLAY=wayland-1 LIBGL_ALWAYS_SOFTWARE=1
-luna-rs /tmp/A & luna-rs /tmp/B &          # sway puts them side by side
+lana-rs /tmp/A & lana-rs /tmp/B &          # sway puts them side by side
 cargo run -p luna-dnd --example raton -- 1280 720 \
     mover 192 90 pulsar esperar 200 mover 230 140 mover 850 400 esperar 300 soltar
 grim foto.png                               # what it looks like
@@ -229,15 +229,14 @@ hang from «Ajustes» in the menu meanwhile).
 Tests are named after the requirement they check (`mod_40_order_in_spanish`).
 
 ```sh
-cargo test          # 745 tests (two more, which use the real trash and clipboard, only with `-- --ignored`)
-cargo run           # opens luna-rs in your home folder
+cargo test          # 747 tests (two more, which use the real trash and clipboard, only with `-- --ignored`)
+cargo run           # opens Lana in your home folder
 ```
 
 With Nix (Linux), from the flake at the root of this branch:
 
 ```sh
-nix run 'git+ssh://git@marshtomp.panda-arctic.ts.net:2222/jenny/luna.git?ref=luna-rs'
-nix run github:OWNER/luna/luna-rs      # once the branch is on GitHub
+nix run 'git+ssh://git@marshtomp.panda-arctic.ts.net:2222/jenny/luna.git?ref=lana-rs'
 nix develop                            # cargo, rustfmt, clippy and the window libraries
 ```
 

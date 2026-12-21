@@ -320,7 +320,7 @@ fn prv_32_37_an_archive_shows_its_tree_and_a_member_opens() {
     w.act(Act::Extract("docs/a.txt".into()));
     w.until("the copy opened", |a| !a.opened.is_empty());
     let opened = w.app().opened[0].clone();
-    assert!(opened.starts_with(w.base.join("cache").join("luna").join("members")), "{}", opened.display());
+    assert!(opened.starts_with(w.base.join("cache").join("lana").join("members")), "{}", opened.display());
     assert_eq!(std::fs::read(&opened).unwrap(), b"uno");
     assert_eq!(w.preview().unwrap().note, "Abierto «a.txt» (copia temporal)");
     // A member that is not there.

@@ -384,7 +384,7 @@ fn set_private(dir: &Path) {
 /// there over a day ago are removed first. It is not removed afterwards:
 /// the application is reading it.
 pub fn private_dir(cache: &Path) -> io::Result<PathBuf> {
-    let luna = cache.join("luna");
+    let luna = cache.join("lana");
     let base = luna.join("members");
     std::fs::create_dir_all(&base)?;
     // The cache may be shared with other tools: ours stays private.
@@ -990,7 +990,7 @@ mod tests {
     fn arc_07_private_folder() {
         let dir = TempDir::new("arc-private");
         let made = private_dir(dir.path()).unwrap();
-        assert_eq!(made.parent().unwrap(), dir.path().join("luna").join("members"));
+        assert_eq!(made.parent().unwrap(), dir.path().join("lana").join("members"));
         assert_eq!(made.file_name().unwrap().len(), 6);
         assert!(made.is_dir());
         let again = private_dir(dir.path()).unwrap();
@@ -1002,8 +1002,8 @@ mod tests {
             use std::os::unix::fs::PermissionsExt as _;
             let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
             assert_eq!(mode(&made), 0o700);
-            assert_eq!(mode(&dir.path().join("luna")), 0o700);
-            assert_eq!(mode(&dir.path().join("luna/members")), 0o700);
+            assert_eq!(mode(&dir.path().join("lana")), 0o700);
+            assert_eq!(mode(&dir.path().join("lana/members")), 0o700);
         }
     }
 

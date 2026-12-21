@@ -2723,7 +2723,7 @@ impl App {
         if self.menu_row(ui, "info", self.t("Atajos de teclado"), "", true) {
             self.open_shortcuts();
         }
-        if self.menu_row(ui, "star", self.t("Acerca de Luna"), "", true) {
+        if self.menu_row(ui, "star", self.t("Acerca de Lana"), "", true) {
             self.about_open = true;
         }
     }
@@ -2836,7 +2836,7 @@ impl App {
         }
         let window_w = self.window_w; // (as cards the header is narrower than the window)
         let narrow = window_w < 560.0; // WIN-25, WIN-26
-        let name = self.galley(ui.painter(), "Luna", self.ui_text(), c(self.theme.fg), BOLD);
+        let name = self.galley(ui.painter(), "Lana", self.ui_text(), c(self.theme.fg), BOLD);
         let logo_w = if narrow { 38.0 } else { 8.0 + 18.0 + 5.0 + name.size().x + 5.0 + 7.0 + 8.0 };
         // WIN-24: 0 only icons; 1 icon and text, while the window has 720 px;
         // 2 together, each group in a pill with a border and nothing between.
@@ -3116,10 +3116,10 @@ impl App {
     /// The logo button: Luna's icon and «Luna ▾» in bold; it opens the menu.
     fn header_logo(&mut self, ui: &mut egui::Ui, logo: Rect, narrow: bool) {
         let t = self.theme.clone();
-        let name = self.galley(ui.painter(), "Luna", self.ui_text(), c(t.fg), BOLD);
+        let name = self.galley(ui.painter(), "Lana", self.ui_text(), c(t.fg), BOLD);
         let resp = ui
             .interact(logo, ui.scope_id().with("logo"), Sense::click())
-            .on_hover_text(self.t("Menú de Luna"));
+            .on_hover_text(self.t("Menú de Lana"));
         let p = ui.painter().clone();
         if resp.hovered() || resp.is_pointer_button_down_on() {
             p.rect_filled(logo.shrink2(vec2(0.0, 2.0)), look::radius_small(), look::hover(&t));
@@ -4341,7 +4341,7 @@ impl App {
 
     fn about(&mut self, ctx: &egui::Context) {
         let mut open = self.about_open;
-        egui::Window::new(self.t("Acerca de Luna"))
+        egui::Window::new(self.t("Acerca de Lana"))
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -4350,8 +4350,9 @@ impl App {
                 ui.vertical_centered(|ui| {
                     let (rect, _) = ui.allocate_exact_size(vec2(72.0, 72.0), Sense::hover());
                     self.icons.paint_logo(ui.painter(), rect);
-                    ui.label(RichText::new(format!("Luna {}", env!("CARGO_PKG_VERSION"))).size(self.scaled(18.0)));
+                    ui.label(RichText::new(format!("Lana {}", env!("CARGO_PKG_VERSION"))).size(self.scaled(18.0)));
                     ui.label(RichText::new(self.t("Gestor de archivos. Reescritura en Rust, en desarrollo.")).color(c(self.theme.fg_dim)));
+                    ui.label(RichText::new(self.t("Basado en Luna, de Julio Albisua.")).color(c(self.theme.fg_dim)));
                     ui.add_space(6.0);
                 });
             });
@@ -4528,7 +4529,7 @@ impl App {
 
         // WIN-06: «<place> — Luna».
         let place = self.place_name(&self.path.clone());
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{place} — Luna")));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{place} — Lana")));
 
         let t = self.theme.clone();
         let line = Stroke::new(1.0, c(t.muted));

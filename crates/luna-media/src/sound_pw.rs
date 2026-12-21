@@ -43,7 +43,7 @@ pub(crate) fn open(rate: u32, shared: Arc<Shared>) -> Result<Box<dyn Output>, St
     let (ready, started) = std::sync::mpsc::channel();
     let (say, heard) = pw::channel::channel();
     let thread = std::thread::Builder::new()
-        .name("luna-preview".into())
+        .name("lana-preview".into())
         .spawn(move || {
             if let Err(e) = run(rate, shared, heard, &ready) {
                 let _ = ready.send(Err(e.to_string()));
@@ -70,11 +70,11 @@ fn run(rate: u32, shared: Arc<Shared>, heard: pw::channel::Receiver<Say>, ready:
         *pw::keys::MEDIA_TYPE => "Audio",
         *pw::keys::MEDIA_CATEGORY => "Playback",
         *pw::keys::MEDIA_ROLE => "Music",
-        *pw::keys::APP_NAME => "Luna",
-        *pw::keys::APP_ID => "luna",
-        *pw::keys::APP_ICON_NAME => "luna",
-        *pw::keys::NODE_NAME => "luna-preview",
-        *pw::keys::NODE_DESCRIPTION => "Luna",
+        *pw::keys::APP_NAME => "Lana",
+        *pw::keys::APP_ID => "lana",
+        *pw::keys::APP_ICON_NAME => "lana-rs",
+        *pw::keys::NODE_NAME => "lana-preview",
+        *pw::keys::NODE_DESCRIPTION => "Lana",
         *pw::keys::NODE_LATENCY => format!("1024/{rate}"),
     };
     // As Luna's test builds: into another sink (a null one), not heard.
@@ -82,7 +82,7 @@ fn run(rate: u32, shared: Arc<Shared>, heard: pw::channel::Receiver<Say>, ready:
     if let Some(target) = std::env::var("LUNA_AUDIO_TARGET").ok().filter(|t| !t.is_empty()) {
         props.insert(*pw::keys::TARGET_OBJECT, target);
     }
-    let stream = pw::stream::StreamRc::new(core, "luna-preview", props)?;
+    let stream = pw::stream::StreamRc::new(core, "lana-preview", props)?;
     const STRIDE: usize = 2 * std::mem::size_of::<f32>();
     // Taken from the ring a block at a time; made once, here, so the
     // sound thread does not allocate.

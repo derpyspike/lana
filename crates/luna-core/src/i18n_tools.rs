@@ -26,7 +26,7 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("Falta el programa «%1».", "The program “%1” is not installed."),
     ("archivo", "archive"),
     // Archives.
-    ("No es un comprimido que Luna sepa leer.", "It is not an archive Luna can read."),
+    ("No es un comprimido que Lana sepa leer.", "It is not an archive Lana can read."),
     ("Está cifrado: hace falta la contraseña.", "It is encrypted: the password is needed."),
     ("No está en el comprimido.", "It is not in the archive."),
     ("Extrayendo «%1»…", "Extracting “%1”…"),

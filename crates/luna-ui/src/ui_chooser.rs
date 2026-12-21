@@ -490,7 +490,7 @@ impl App {
         ui.add_space(8.0);
         let mut on = setup.enabled();
         if ui
-            .checkbox(&mut on, self.t("Usar Luna para abrir y guardar archivos en las demás apps"))
+            .checkbox(&mut on, self.t("Usar Lana para abrir y guardar archivos en las demás apps"))
             .changed()
         {
             ui.ctx().set_cursor_icon(egui::CursorIcon::Wait);
@@ -503,7 +503,7 @@ impl App {
             Some(rest) => format!("~/{}", rest.display()),
             None => file.display().to_string(),
         };
-        let note = self.t("Los diálogos «Abrir» y «Guardar» de las apps que usan el portal del escritorio (Firefox, Chromium, las de GTK y Qt…) pasan a ser Luna. Cambia la línea del selector en %1; vale desde la próxima vez que arranque el portal (al volver a entrar en la sesión). Al quitarlo vuelve el selector de antes.");
+        let note = self.t("Los diálogos «Abrir» y «Guardar» de las apps que usan el portal del escritorio (Firefox, Chromium, las de GTK y Qt…) pasan a ser Lana. Cambia la línea del selector en %1; vale desde la próxima vez que arranque el portal (al volver a entrar en la sesión). Al quitarlo vuelve el selector de antes.");
         ui.add_space(4.0);
         ui.add(egui::Label::new(RichText::new(note.replace("%1", &shown)).color(c(self.theme.fg_dim))).wrap());
         // CHO-16: the warning, while the page is there.

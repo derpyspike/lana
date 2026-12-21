@@ -28,7 +28,7 @@ done
 /// ACT-01: the folder, below the folder of the user's settings
 /// (`$XDG_CONFIG_HOME`, `%APPDATA%`): `luna/acciones`.
 pub fn folder(config_home: &Path) -> PathBuf {
-    config_home.join("luna").join("acciones")
+    config_home.join("lana").join("acciones")
 }
 
 /// ACT-02: makes the folder if it is not there, with the example in it —
@@ -266,7 +266,7 @@ mod tests {
     fn act_01_02_the_folder_and_its_example() {
         let d = temp("folder");
         let dir = folder(&d);
-        assert_eq!(dir, d.join("luna/acciones"));
+        assert_eq!(dir, d.join("lana/acciones"));
         // It is made with the example, which is not a program yet.
         assert!(ensure_folder(&dir).unwrap());
         assert_eq!(fs::read_to_string(dir.join("ejemplo.sh")).unwrap(), EXAMPLE);

@@ -34,7 +34,7 @@ pub struct Spec {
 const ENV: &[(&str, &str)] = &[
     ("TERM", "xterm-256color"),
     ("COLORTERM", "truecolor"),
-    ("TERM_PROGRAM", "luna"),
+    ("TERM_PROGRAM", "lana"),
     ("ALACRITTY_WINDOW_ID", ""),
     ("WINDOWID", ""),
 ];
@@ -397,7 +397,7 @@ mod tests {
         };
         pty.write(b"echo $((6*7))x; echo $TERM_PROGRAM-$TERM; pwd\r".to_vec());
         wait_for("42x", &mut seen);
-        wait_for("luna-xterm-256color", &mut seen);
+        wait_for("lana-xterm-256color", &mut seen);
         wait_for(&base.to_string_lossy(), &mut seen);
         assert_eq!(
             pty.cwd().as_deref().filter(|_| cfg!(target_os = "linux")),

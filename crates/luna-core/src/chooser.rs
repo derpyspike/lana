@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 /// The portal's name for Luna: its `.portal` file and its word in the
 /// portals' preferences. `luna-rs`, not Luna 1.5.1's `luna`, while both
 /// can be installed side by side (see DECISIONS.md).
-pub const PORTAL: &str = "luna-rs";
+pub const PORTAL: &str = "lana-rs";
 /// CHO-01: the names on the bus (Luna 1.5.1's ends in `.luna`).
-pub const SERVICE: &str = "org.freedesktop.impl.portal.desktop.luna_rs";
+pub const SERVICE: &str = "org.freedesktop.impl.portal.desktop.lana_rs";
 pub const OBJECT: &str = "/org/freedesktop/portal/desktop";
 pub const INTERFACE: &str = "org.freedesktop.impl.portal.FileChooser";
 /// CHO-02: it ends after this long with no dialog open.

@@ -49,7 +49,7 @@ pub fn embedded_thumbnail(path: &Path, cancel: &Cancel) -> Option<Image> {
 
 /// THB-26: where converted documents are kept.
 pub fn cache_dir(cache: &Path) -> PathBuf {
-    cache.join("luna").join("office")
+    cache.join("lana").join("office")
 }
 
 /// THB-26: the name of a converted document: the sha1 of
@@ -272,7 +272,7 @@ mod tests {
         // Size and date are part of the name.
         assert_ne!(cache_name(b"/a", 1, 5), cache_name(b"/a", 2, 5));
         assert_ne!(cache_name(b"/a", 1, 5), cache_name(b"/a", 1, 6));
-        assert_eq!(cache_dir(Path::new("/c")), Path::new("/c/luna/office"));
+        assert_eq!(cache_dir(Path::new("/c")), Path::new("/c/lana/office"));
     }
 
     #[cfg(unix)]
@@ -280,21 +280,21 @@ mod tests {
     fn thb_27_command() {
         let c = convert_command(
             Path::new("/home/u/.cache"),
-            Path::new("/home/u/.cache/luna/office/convert-abc"),
+            Path::new("/home/u/.cache/lana/office/convert-abc"),
             Path::new("/d/mi doc.odt"),
         );
         assert_eq!(c.program, "soffice");
         assert_eq!(
             c.args_lossy(),
             [
-                "-env:UserInstallation=file:///home/u/.cache/luna/office/profile",
+                "-env:UserInstallation=file:///home/u/.cache/lana/office/profile",
                 "--headless",
                 "--norestore",
                 "--nolockcheck",
                 "--convert-to",
                 "pdf",
                 "--outdir",
-                "/home/u/.cache/luna/office/convert-abc",
+                "/home/u/.cache/lana/office/convert-abc",
                 "/d/mi doc.odt"
             ]
         );

@@ -7,10 +7,10 @@ escritorio. Lleva el nombre de Luna, en honor a mi gata siamesa, que es también
 
 <img src="data/luna.svg" alt="Icono de Luna" width="96">
 
-> **Rama `luna-rs`:** aquí está además el comienzo de la reescritura en Rust, pensada
-> para Linux, Windows y macOS. Todavía hace mucho menos que el Luna de siempre, que
-> sigue siendo el de `src/` y el que describe este documento. Ver
-> [La reescritura en Rust](#la-reescritura-en-rust-rama-luna-rs).
+> **Rama `lana-rs`:** aquí está además **Lana**, un gestor de archivos en Rust basado en
+> Luna, pensado para Linux, Windows y macOS. Todavía hace menos que el Luna de siempre,
+> que sigue siendo el de `src/` y el que describe este documento. Ver
+> [Lana](#lana-rama-lana-rs).
 
 ![Luna mostrando fotos en la vista de iconos](docs/capturas/iconos.png)
 
@@ -233,17 +233,20 @@ campos de texto) salen de `qt6-translations`.
 
 Los ajustes se guardan en `~/.config/luna/luna.conf`.
 
-## La reescritura en Rust (rama `luna-rs`)
+## Lana (rama `lana-rs`)
 
-Un Luna nuevo, escrito en Rust y sin código inseguro propio (`unsafe_code = "forbid"`),
-que parte de [docs/REQUISITOS-RUST.md](docs/REQUISITOS-RUST.md). El programa se llama
-`luna-rs` y comparte los ajustes del Luna instalado (`~/.config/luna/luna.conf` en Linux):
-se pueden usar los dos, y cada uno guarda solo lo que cambia. Está en desarrollo: **no lo uses todavía para trabajar.**
+Lana es un gestor de archivos basado en Luna, de Julio Albisua: escrito en Rust y sin
+código inseguro propio (`unsafe_code = "forbid"`), parte de
+[docs/REQUISITOS-RUST.md](docs/REQUISITOS-RUST.md) y busca hacer todo lo que hace Luna 1.5.1.
+El programa se llama `lana-rs` y guarda sus ajustes en un archivo propio
+(`~/.config/lana/lana.conf` en Linux), con el formato de Luna: la primera vez que arranca
+copia los ajustes y las acciones del Luna instalado, y a partir de ahí los dos programas
+no se tocan. Está en desarrollo: **no lo uses todavía para trabajar.**
 
 ```sh
-cargo run                 # abre luna-rs en la carpeta personal
+cargo run                 # abre Lana en la carpeta personal
 cargo run -- ~/Descargas  # o en la que le digas
-cargo test                # 745 pruebas
+cargo test                # 747 pruebas
 ```
 
 En Linux hacen falta las bibliotecas habituales de una ventana winit/glow (Wayland o
@@ -253,7 +256,7 @@ En macOS basta con las herramientas de línea de órdenes de Xcode
 (`xcode-select --install`) y Rust de [rustup.rs](https://rustup.rs):
 
 ```sh
-cargo build --release -p luna   # el programa queda en target/release/luna-rs
+cargo build --release -p luna   # el programa queda en target/release/lana-rs
 ```
 
 Las miniaturas, la vista previa y la búsqueda usan programas de fuera, todos opcionales;
@@ -290,7 +293,7 @@ ajustes, temas, iconos, nombres) y, sin pantalla, la ventana manejada con clics 
 | `crates/luna-dnd` | Arrastrar archivos desde y hacia otros programas (Wayland). El único con `unsafe`. |
 | `crates/luna-media` | Miniaturas, metadatos de imagen, audio y vídeo, y los datos de la vista previa. Sin ventana. |
 | `crates/luna-ui` | La ventana (egui). |
-| `crates/luna` | El ejecutable `luna-rs`. |
+| `crates/luna` | El ejecutable `lana-rs`. |
 
 Lo que falta para igualar a Luna 1.5.1, punto por punto y en el orden en que se hará,
 está en [docs/TODO.md](docs/TODO.md). El estado al detalle, las decisiones tomadas y en qué no coinciden los requisitos con

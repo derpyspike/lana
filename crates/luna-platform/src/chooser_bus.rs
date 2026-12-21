@@ -149,7 +149,7 @@ impl Portal {
         let close = match self.dialogs.show(&request, Box::new(move |answer| put.put(answer))) {
             Ok(close) => Arc::new(close),
             Err(e) => {
-                eprintln!("luna-rs --chooser: {e}");
+                eprintln!("lana-rs --chooser: {e}");
                 return (FAILED, Results::new());
             }
         };
@@ -277,7 +277,7 @@ pub fn serve(dialogs: Box<dyn Dialogs>) -> i32 {
     let _connection = match built {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("luna-rs --chooser: {}: {e}", chooser::SERVICE);
+            eprintln!("lana-rs --chooser: {}: {e}", chooser::SERVICE);
             return 1;
         }
     };

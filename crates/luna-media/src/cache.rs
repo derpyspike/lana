@@ -168,7 +168,7 @@ fn write_png(dest: &Path, image: &Image, path: &Path, mtime: i64, size: u64) -> 
             ("Thumb::URI", file_uri(path)),
             ("Thumb::MTime", mtime.to_string()),
             ("Thumb::Size", size.to_string()),
-            ("Software", "Luna".to_string()),
+            ("Software", "Lana".to_string()),
         ];
         for (key, value) in texts {
             enc.add_text_chunk(key.to_string(), value).map_err(io::Error::other)?;
@@ -275,7 +275,7 @@ mod tests {
         assert!(texts.contains(&("Thumb::URI".into(), file_uri(&path))));
         assert!(texts.contains(&("Thumb::MTime".into(), "1700000123".into())));
         assert!(texts.contains(&("Thumb::Size".into(), "4567".into())));
-        assert!(texts.contains(&("Software".into(), "Luna".into())));
+        assert!(texts.contains(&("Software".into(), "Lana".into())));
 
         // THB-11: valid for that date and for no other.
         let (img, file) = lookup(&cache, &path, 1_700_000_123).unwrap();

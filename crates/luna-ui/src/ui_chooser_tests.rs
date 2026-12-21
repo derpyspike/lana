@@ -73,7 +73,7 @@ fn cho_07_the_dialog_its_bars_and_no_tabs_nor_panels() {
     // OpenFile with nothing selected: «Abrir» is off (CHO-11).
     assert!(!w.app().ui_chooser_can_accept());
     // The main window's header is not drawn: no «Luna» menu, no search.
-    assert!(!has(&w, "Luna"));
+    assert!(!has(&w, "Lana"));
     // CHO-09: tabs and a second panel go to the folder in the dialog.
     let ctx = w.h.ctx.clone();
     let sub = w.dir.join("sub");
@@ -287,7 +287,7 @@ fn setup(dir: &Path) -> Setup {
     }
 }
 
-const TICK: &str = "Usar Luna para abrir y guardar archivos en las demás apps";
+const TICK: &str = "Usar Lana para abrir y guardar archivos en las demás apps";
 
 fn behaviour(w: &mut Window) {
     w.app_mut().open_settings(4);
@@ -326,7 +326,7 @@ fn set_19_cho_18_20_21_the_tick_changes_only_the_line() {
     tick(&mut w);
     assert_eq!(
         std::fs::read_to_string(&file).unwrap(),
-        "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.FileChooser=luna-rs;folio;gtk\n"
+        "[preferred]\ndefault=gtk\norg.freedesktop.impl.portal.FileChooser=lana-rs;folio;gtk\n"
     );
     tick(&mut w);
     assert_eq!(

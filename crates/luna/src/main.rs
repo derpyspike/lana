@@ -23,11 +23,11 @@ fn main() {
     for arg in std::env::args_os().skip(1) {
         match arg.to_str() {
             Some("--version") | Some("-V") => {
-                println!("luna-rs {}", env!("CARGO_PKG_VERSION"));
+                println!("lana-rs {}", env!("CARGO_PKG_VERSION"));
                 return;
             }
             Some("--help") | Some("-h") => {
-                println!("luna-rs [CARPETA…]\n\n  --version   la versión\n  --help      esta ayuda");
+                println!("lana-rs [CARPETA…]\n\n  --version   la versión\n  --help      esta ayuda");
                 return;
             }
             // CLI-03: any other option is left out.
@@ -36,7 +36,7 @@ fn main() {
         }
     }
     if let Err(e) = luna_ui::run(start) {
-        eprintln!("luna-rs: {e}");
+        eprintln!("lana-rs: {e}");
         std::process::exit(1);
     }
 }
