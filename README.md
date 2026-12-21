@@ -75,8 +75,13 @@ one item not started is continuous integration on all three systems.
 - **Drag and drop** with other programs on Wayland, both ways.
 - **Looks:** 56 themes (Julio's Indra light and dark and CWP, the usual free ones such
   as Catppuccin, Nord, Tokyo Night, Gruvbox, Dracula and Solarized, and Omarchy's
-  palettes), or following the system's or Omarchy's theme live. Icons come from your
-  desktop's icon theme, with the bundled Yaru icons for anything missing.
+  palettes), or following the system's, Omarchy's or Noctalia's theme live. Icons come
+  from your desktop's icon theme, with the bundled Yaru icons for anything missing.
+- **niri and Noctalia:** a «Noctalia» theme that follows Noctalia's colours as they
+  change (Lana adds a small template to Noctalia's settings when you pick it),
+  Noctalia's font as an interface font option, and «Abrir en el escritorio» (Open on
+  workspace) on niri as on Hyprland: the file opens on another workspace and you
+  stay where you are.
 - **Languages:** Spanish and English.
 
 ## Building
@@ -103,13 +108,15 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 747 tests
+cargo test    # 755 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,
 jobs) and, without a screen, the window driven by clicks and keys (selecting,
-renaming, copying and pasting, conflicts, menus, settings…). Two more, which use
-the real trash and clipboard, run only with `cargo test -- --ignored`.
+renaming, copying and pasting, conflicts, menus, settings…). A few more, which use
+the real trash and clipboard, run only with `cargo test -- --ignored`; one of them
+moves windows on a real niri, and runs only inside a niri started for it, with
+`LANA_NIRI_TEST=1`.
 
 ## Settings
 

@@ -74,6 +74,12 @@ pub(super) struct State {
     theme_changed: Option<Instant>,
     /// THM-14: the state of the theme that is applied.
     theme_print: String,
+    /// The real window, not a test's: only it may touch Noctalia's settings.
+    live: bool,
+    /// Noctalia's colours: the watch on the file it writes for Lana, and
+    /// whether the template was put in place in this run.
+    noctalia_watch: Option<luna_platform::watch::Watcher>,
+    noctalia_set: bool,
 }
 
 impl App {
@@ -117,6 +123,8 @@ impl App {
     /// SET-02: what was changed is written 500 ms after the first change.
     /// THM-12: starts watching the desktop's theme. Not in the tests.
     pub(super) fn watch_theme(&mut self, ctx: &egui::Context) {
+        self.ui_settings.live = true;
+        self.noctalia_follow(ctx);
         let Some(home) = luna_platform::home() else { return };
         self.ui_settings.theme_print = theme::system_fingerprint(&home);
         let Some(folder) = theme::system_watch_folder(&home) else { return };
@@ -127,6 +135,43 @@ impl App {
         });
         if watcher.watch(&folder) {
             self.ui_settings.theme_watch = Some(watcher);
+        }
+    }
+
+    /// The «Noctalia» theme, in the real window: Lana's template is put in
+    /// Noctalia's settings (once a run; nothing if Noctalia is not there),
+    /// Noctalia is asked to write the colours if they changed or were never
+    /// written, and the file it writes is watched from then on.
+    fn noctalia_follow(&mut self, ctx: &egui::Context) {
+        if !self.ui_settings.live || !self.settings.text("look/theme").eq_ignore_ascii_case(theme::NOCTALIA) {
+            return;
+        }
+        let Some(home) = luna_platform::home() else { return };
+        if !self.ui_settings.noctalia_set {
+            self.ui_settings.noctalia_set = true;
+            let Some(files) = luna_platform::noctalia::Files::of_user() else { return };
+            match luna_platform::noctalia::set_up(&files, theme::NOCTALIA_TEMPLATE) {
+                Ok(true) => {
+                    std::thread::spawn(|| {
+                        let cmd = luna_core::proc::Cmd::new("noctalia").args(["msg", "templates-apply"]);
+                        let _ = luna_core::proc::run(&cmd, None, Some(Duration::from_secs(5)), None);
+                    });
+                }
+                Ok(false) => {}
+                Err(e) => self.note = Some(e),
+            }
+        }
+        if self.ui_settings.noctalia_watch.is_none() {
+            let folder = theme::noctalia_colors_file(&home);
+            let Some(folder) = folder.parent() else { return };
+            let (touched, ctx) = (self.ui_settings.theme_touched.clone(), ctx.clone());
+            let mut watcher = luna_platform::watch::Watcher::of_contents(move || {
+                touched.store(true, std::sync::atomic::Ordering::Relaxed);
+                ctx.request_repaint();
+            });
+            if watcher.watch(folder) {
+                self.ui_settings.noctalia_watch = Some(watcher);
+            }
         }
     }
 
@@ -240,6 +285,7 @@ impl App {
         if relabel {
             self.ui_open_language_changed();
         }
+        self.noctalia_follow(ctx);
         self.arrange_all();
     }
 
@@ -454,7 +500,12 @@ impl App {
                 "Líneas, como Files de Omarchy",
             ];
             app.choice(ui, "look/iconStyle", "Estilo de iconos:", &styles);
-            app.choice(ui, "look/uiFont", "Tipografía:", &["Del sistema", "La de Omarchy, como Files"]);
+            app.choice(
+                ui,
+                "look/uiFont",
+                "Tipografía:",
+                &["Del sistema", "La de Omarchy, como Files", "La de Noctalia"],
+            );
             // SET-13: «Tema de iconos GTK:», the system's and those installed.
             let (system, installed) = app
                 .ui_settings

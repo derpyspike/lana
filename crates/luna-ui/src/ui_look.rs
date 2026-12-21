@@ -64,6 +64,16 @@ fn find_fonts(ui_font: i64, glyphs: bool) -> Fonts {
             .unwrap_or_else(|| db.family_name(&fontdb::Family::Monospace).to_string());
         let size = files.as_ref().and_then(|(_, shell)| ui_font::shell_toml_base_size(&read(shell)));
         (Some(family), size.or(desktop.as_ref().map(|d| d.1)))
+    } else if ui_font == 2 {
+        // Noctalia's `font_family` (empty: the desktop's), times its `font_scale`.
+        let texts: Vec<String> = luna_platform::noctalia::font_files()
+            .map(|files| files.iter().map(|f| std::fs::read_to_string(f).unwrap_or_default()).collect())
+            .unwrap_or_default();
+        let (family, scale) = ui_font::noctalia_font(&texts.iter().map(String::as_str).collect::<Vec<_>>());
+        let family = family.or_else(|| desktop.as_ref().map(|d| d.0.clone()));
+        // 9 pt is the usual 12 px.
+        let points = desktop.as_ref().map_or(9.0, |d| d.1) * scale;
+        (family, (desktop.is_some() || scale != 1.0).then_some(points))
     } else {
         // THM-17: `font-name` of gsettings.
         (desktop.as_ref().map(|d| d.0.clone()), desktop.as_ref().map(|d| d.1))

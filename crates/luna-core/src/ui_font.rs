@@ -2,7 +2,7 @@
 //! Only the reading of texts: running `gsettings` and opening the files is
 //! `luna-platform`'s, installing the font the window's.
 
-/// `look/uiFont`: 0 the desktop's, 1 Omarchy's («como Files»).
+/// `look/uiFont`: 0 the desktop's, 1 Omarchy's («como Files»), 2 Noctalia's.
 pub const KEY: &str = "look/uiFont";
 
 /// THM-18: the lines of `gsettings list-recursively
@@ -99,6 +99,54 @@ pub fn shell_toml_base_size(text: &str) -> Option<f32> {
     None
 }
 
+/// The value of `key` in the `[section]` of a TOML text, quotes off.
+fn toml_value(text: &str, section: &str, key: &str) -> Option<String> {
+    let header = format!("[{section}]");
+    let mut inside = false;
+    let mut found = None;
+    for line in text.lines() {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = line.split('#').next().unwrap_or("").trim() == header;
+            continue;
+        }
+        if !inside {
+            continue;
+        }
+        let Some((k, v)) = line.split_once('=') else { continue };
+        if k.trim() != key {
+            continue;
+        }
+        let v = v.trim();
+        found = Some(if let Some(rest) = v.strip_prefix('"') {
+            rest.split('"').next().unwrap_or("").to_string()
+        } else {
+            v.split('#').next().unwrap_or("").trim().to_string()
+        });
+    }
+    found
+}
+
+/// Noctalia's font: `font_family` in `[shell]` (empty: the system's) and
+/// `font_scale` in `[accessibility]` (1 by default, 0.5 to 2.5), from its
+/// settings files in order, a later one winning (`config.toml`, then what
+/// its Settings window wrote).
+pub fn noctalia_font(texts: &[&str]) -> (Option<String>, f32) {
+    let mut family = None;
+    let mut scale = 1.0;
+    for text in texts {
+        if let Some(f) = toml_value(text, "shell", "font_family") {
+            family = Some(f.trim().to_string()).filter(|f| !f.is_empty());
+        }
+        if let Some(s) = toml_value(text, "accessibility", "font_scale").and_then(|s| s.parse::<f32>().ok()) {
+            if s.is_finite() {
+                scale = s.clamp(0.5, 2.5);
+            }
+        }
+    }
+    (family, scale)
+}
+
 /// Points to the pixels the window measures text in (96 dpi).
 pub fn points_to_px(points: f32) -> f32 {
     points * 4.0 / 3.0
@@ -113,6 +161,18 @@ mod tests {
         org.gnome.desktop.interface cursor-blink-time 1200\n\
         org.gnome.desktop.interface font-name 'Adwaita Sans Semi-Bold 10.5'\n\
         org.gnome.desktop.interface icon-theme 'Yaru-blue'\n";
+
+    #[test]
+    fn noctalia_s_font() {
+        let config = "[bar.default]\nfont_family = \"Bar Font\"\n\n[shell]\npolkit_agent = true\nfont_family = \"Inter\" # the shell's\n";
+        assert_eq!(noctalia_font(&[config]), (Some("Inter".into()), 1.0), "the bar's font is not the shell's");
+        // The Settings window's file wins, and its empty font is the system's.
+        let settings = "[shell]\nfont_family = \"\"\n[accessibility]\nfont_scale = 1.25\n";
+        assert_eq!(noctalia_font(&[config, settings]), (None, 1.25));
+        assert_eq!(noctalia_font(&["[accessibility]\nfont_scale = 9\n"]), (None, 2.5));
+        assert_eq!(noctalia_font(&["[accessibility]\nfont_scale = nan\n", ""]), (None, 1.0));
+        assert_eq!(noctalia_font(&[]), (None, 1.0));
+    }
 
     /// THM-17, THM-18: one listing, the quotes off, the size after the last space.
     #[test]

@@ -2751,6 +2751,10 @@ impl App {
             swatch(ui, &sys, self.t("Sistema (Omarchy)"), &mut chosen);
             ui.separator();
         }
+        if let Some(noctalia) = self.themes.iter().find(|t| t.family == Family::Noctalia).cloned() {
+            swatch(ui, &noctalia, &noctalia.name, &mut chosen);
+            ui.separator();
+        }
         let groups = [
             (Family::Open, "Temas libres"),
             (Family::Julio, "Temas de Julio"),

@@ -104,6 +104,16 @@ pub(super) struct State {
     /// The tests: what `hyprctl -j` would answer (the current workspace,
     /// all of them). With it Hyprland is «there».
     pub(super) hyprctl: Option<(String, String)>,
+    /// The tests: what `niri msg --json` would answer (workspaces,
+    /// windows). With it niri is «there».
+    pub(super) niri: Option<(String, String)>,
+}
+
+/// The compositors that can open a file on another workspace.
+#[derive(Clone, Copy, PartialEq)]
+enum Desk {
+    Hyprland,
+    Niri,
 }
 
 /// What was asked for while drawing, done at the end of the frame.
@@ -577,19 +587,27 @@ impl App {
         true
     }
 
-    /// Is this Hyprland (Omarchy's desktop), with its `hyprctl`?
-    fn ui_open_hyprland(&self) -> bool {
+    /// Is this Hyprland (Omarchy's desktop), with its `hyprctl`, or niri,
+    /// with its `niri`?
+    fn ui_open_desk(&self) -> Option<Desk> {
         if self.fake_bin.is_some() {
-            return self.ui_open.hyprctl.is_some();
+            return match (&self.ui_open.hyprctl, &self.ui_open.niri) {
+                (Some(_), _) => Some(Desk::Hyprland),
+                (None, Some(_)) => Some(Desk::Niri),
+                _ => None,
+            };
         }
-        std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() && self.ui_open_program("hyprctl")
+        if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some() && self.ui_open_program("hyprctl") {
+            return Some(Desk::Hyprland);
+        }
+        (std::env::var_os("NIRI_SOCKET").is_some() && self.ui_open_program("niri")).then_some(Desk::Niri)
     }
 
-    /// MNU-33, APP-30: «Abrir en el escritorio», only on Hyprland. The
-    /// workspaces are asked for when the submenu opens, in a thread; its
-    /// rows are there when the answer is.
+    /// MNU-33, APP-30: «Abrir en el escritorio», only on Hyprland and niri.
+    /// The workspaces are asked for when the submenu opens, in a thread;
+    /// its rows are there when the answer is.
     fn ui_open_workspace_menu(&mut self, ui: &mut egui::Ui, files: &[PathBuf]) {
-        if !self.ui_open_hyprland() {
+        if self.ui_open_desk().is_none() {
             return;
         }
         let files = files.to_vec();
@@ -636,17 +654,29 @@ impl App {
             self.ui_open.workspaces = Some(luna_platform::workspaces::read(active, all));
             return;
         }
+        if let Some((workspaces, windows)) = &self.ui_open.niri {
+            self.ui_open.workspaces = Some(luna_platform::workspaces::read_niri(workspaces, windows));
+            return;
+        }
+        let desk = self.ui_open_desk();
         let (tx, rx) = channel();
         self.ui_open.workspaces_rx = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let ask = |what: &str| {
-                let cmd = luna_core::proc::Cmd::new("hyprctl").args(["-j", what]);
-                luna_core::proc::run(&cmd, None, Some(Duration::from_secs(1)), None)
-                    .map(|out| out.stdout_text())
-                    .unwrap_or_default()
+            let found = if desk == Some(Desk::Niri) {
+                luna_platform::workspaces::read_niri(
+                    &luna_platform::workspaces::niri_json("workspaces"),
+                    &luna_platform::workspaces::niri_json("windows"),
+                )
+            } else {
+                let ask = |what: &str| {
+                    let cmd = luna_core::proc::Cmd::new("hyprctl").args(["-j", what]);
+                    luna_core::proc::run(&cmd, None, Some(Duration::from_secs(1)), None)
+                        .map(|out| out.stdout_text())
+                        .unwrap_or_default()
+                };
+                luna_platform::workspaces::read(&ask("activeworkspace"), &ask("workspaces"))
             };
-            let found = luna_platform::workspaces::read(&ask("activeworkspace"), &ask("workspaces"));
             if tx.send(found).is_ok() {
                 ctx.request_repaint();
             }
@@ -669,6 +699,19 @@ impl App {
         }
         if !none.is_empty() {
             self.note = Some(self.t("No hay una aplicación predeterminada para abrirlo.").to_string());
+        }
+        if self.ui_open_desk() == Some(Desk::Niri) {
+            for launch in launches {
+                if self.fake_bin.is_some() {
+                    // What runs: the program here, then its window is moved.
+                    self.ui_open.launched.push(launch.clone());
+                    let moved = luna_platform::workspaces::niri_move(0, id);
+                    self.ui_open.launched.push(Launch { argv: moved, dir: launch.dir });
+                    continue;
+                }
+                std::thread::spawn(move || luna_platform::workspaces::niri_open_on(&launch, id));
+            }
+            return;
         }
         for launch in launches {
             let (first, second) = luna_platform::workspaces::commands(&launch, id);

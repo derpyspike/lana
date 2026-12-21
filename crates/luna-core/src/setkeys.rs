@@ -39,7 +39,7 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("view/pathbarText", Kind::Bool(false)),
     ("look/iconStyle", Kind::Int(0, 0, 2)),
     ("look/iconTheme", Kind::Text("")),
-    ("look/uiFont", Kind::Int(0, 0, 1)),
+    ("look/uiFont", Kind::Int(0, 0, 2)),
     ("look/accent", Kind::Text("")),
     ("look/cornerRadius", Kind::Int(6, 0, 16)),
     ("look/moduleGap", Kind::Int(0, 0, 1)),

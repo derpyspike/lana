@@ -267,3 +267,18 @@ looked over and corrected.
   the program itself still speaks Spanish and English. The packaging
   scripts' messages are in English too, and `update-yaru.sh` now drops
   the icon names that differ only in case.
+- **niri and Noctalia** (Jenny: «yeah», with every theme kept): Noctalia
+  keeps no palette on disk, so its colours come through a template, as
+  for any program it themes. The template writes an Omarchy
+  `colors.toml`, so the same reader serves both. Lana writes into
+  Noctalia's settings (`~/.config/noctalia/lana.toml`, a file of its own
+  named for it, never `config.toml`) only when the «Noctalia» theme is
+  chosen in the real window, and only if that folder is already there;
+  until Noctalia writes, the theme shows Tokyo Night's colours. The
+  output path is `$XDG_STATE_HOME/lana/noctalia/colors.toml`: written
+  state, not settings. On niri, which cannot start a program on another
+  workspace, Lana starts it and moves its first window; when the window
+  belongs to another process (a program that hands the file to one of
+  its own already running), the first new window is moved after 1.5 s,
+  and that window could, rarely, be another program's that opened at the
+  same moment. If niri did not answer before the start, nothing is moved.

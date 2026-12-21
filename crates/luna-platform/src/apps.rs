@@ -983,6 +983,11 @@ pub fn run_program(file: &Path) -> Launch {
 /// Starts it and lets it go: Luna does not wait for it, takes nothing from
 /// it, and it goes on when Luna closes. The tests never call this.
 pub fn spawn(launch: &Launch) -> Result<(), String> {
+    spawn_pid(launch).map(|_| ())
+}
+
+/// The same, saying the process's id.
+pub fn spawn_pid(launch: &Launch) -> Result<u32, String> {
     use std::process::{Command, Stdio};
     let (program, args) = launch.argv.split_first().ok_or("nothing to run")?;
     let mut command = Command::new(program);
@@ -998,12 +1003,13 @@ pub fn spawn(launch: &Launch) -> Result<(), String> {
         command.process_group(0);
     }
     let mut child = command.spawn().map_err(|e| format!("{}: {e}", Path::new(program).display()))?;
+    let pid = child.id();
     // Somebody has to collect it when it ends, or it stays listed as a
     // dead process for as long as Luna runs.
     std::thread::spawn(move || {
         let _ = child.wait();
     });
-    Ok(())
+    Ok(pid)
 }
 
 /// PAN-23, «Ejecutar», for real. On Windows the system starts it, as a

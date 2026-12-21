@@ -529,6 +529,42 @@ fn mnu_33_open_on_another_workspace() {
     );
 }
 
+/// MNU-33, APP-30, APP-31 on niri: this screen's workspaces by number; the
+/// program starts here and its window is sent away.
+#[test]
+fn mnu_33_open_on_another_workspace_on_niri() {
+    let (mut w, env) = with_apps("open-workspace-niri", &["a.txt"]);
+    w.app_mut().ui_open.niri = Some((
+        r#"[{"id":13,"idx":3,"output":"eDP-1","is_focused":false},{"id":8,"idx":2,"output":"eDP-1","is_focused":true},
+            {"id":3,"idx":1,"output":"eDP-1","is_focused":false},{"id":20,"idx":1,"output":"HDMI-A-1","is_focused":false}]"#
+            .to_string(),
+        r#"[{"id":90,"pid":1,"workspace_id":8},{"id":9,"pid":2,"workspace_id":3},{"id":10,"pid":2,"workspace_id":3},{"id":7,"pid":3,"workspace_id":20}]"#
+            .to_string(),
+    ));
+    let w = &mut w;
+    menu(w, "a.txt");
+    w.button("Abrir en el escritorio");
+    w.h.step();
+    w.h.get_by_label("Escritorio 1  ·  2 ventanas");
+    assert!(w.h.query_by_label_contains("Escritorio 2").is_none(), "the one we are on");
+    w.button("Escritorio nuevo (3)");
+    let a = w.dir.join("a.txt");
+    let argv = |words: &[&str]| words.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+    assert_eq!(
+        launched(w),
+        [
+            Launch {
+                argv: argv(&["editor", "--new", &a.to_string_lossy()]),
+                dir: env.home.clone()
+            },
+            Launch {
+                argv: argv(&["niri", "msg", "action", "move-window-to-workspace", "--window-id", "0", "--focus", "false", "3"]),
+                dir: env.home
+            },
+        ]
+    );
+}
+
 #[test]
 fn pro_07_in_the_trash_the_original_location() {
     let mut w = window("properties-trash", 2, &["a.txt", "b.txt"]);

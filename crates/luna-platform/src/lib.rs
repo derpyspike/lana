@@ -12,6 +12,7 @@ pub mod chooser;
 pub mod chooser_bus;
 pub mod clipboard;
 pub mod devices;
+pub mod noctalia;
 pub mod perms;
 pub mod private;
 pub mod pty;

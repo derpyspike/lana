@@ -4,7 +4,8 @@
 //! - the live Omarchy theme (`colors.toml`), as Luna has always done;
 //! - Julio's own themes and the terminal palettes he ships with Cid;
 //! - well-known open themes (Catppuccin, Nord, Tokyo Night, Gruvbox…);
-//! - any theme folder installed for Omarchy.
+//! - any theme folder installed for Omarchy;
+//! - Noctalia's palette, which Noctalia writes for Lana through a template.
 
 use crate::themes_base16::BASE16;
 use std::path::{Path, PathBuf};
@@ -70,6 +71,8 @@ pub enum Family {
     /// Themes made for Omarchy: the palettes Cid ships, and any theme folder
     /// installed on this machine.
     Omarchy,
+    /// Noctalia's palette (the shell for niri and others), followed live.
+    Noctalia,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -106,6 +109,35 @@ pub struct Theme {
 
 /// The name of the theme that follows the desktop.
 pub const SYSTEM: &str = "Sistema";
+
+/// The name of the theme that follows Noctalia's colours.
+pub const NOCTALIA: &str = "Noctalia";
+
+/// The template Noctalia fills on every change of its colours: an Omarchy
+/// `colors.toml`, so it is read as one. `{{ mode }}` is `dark` or `light`.
+pub const NOCTALIA_TEMPLATE: &str = r#"# Written by Noctalia from Lana's template. Lana reads it for its «Noctalia» theme.
+mode = "{{ mode }}"
+background = "{{ colors.surface.default.hex }}"
+foreground = "{{ colors.on_surface.default.hex }}"
+lighter_background = "{{ colors.surface_container.default.hex }}"
+dark_background = "{{ colors.surface_container_lowest.default.hex }}"
+dark_foreground = "{{ colors.on_surface_variant.default.hex }}"
+accent = "{{ colors.primary.default.hex }}"
+muted = "{{ colors.outline.default.hex }}"
+red = "{{ colors.terminal_normal_red.default.hex }}"
+green = "{{ colors.terminal_normal_green.default.hex }}"
+yellow = "{{ colors.terminal_normal_yellow.default.hex }}"
+blue = "{{ colors.terminal_normal_blue.default.hex }}"
+magenta = "{{ colors.terminal_normal_magenta.default.hex }}"
+cyan = "{{ colors.terminal_normal_cyan.default.hex }}"
+bright_red = "{{ colors.terminal_bright_red.default.hex }}"
+bright_green = "{{ colors.terminal_bright_green.default.hex }}"
+bright_yellow = "{{ colors.terminal_bright_yellow.default.hex }}"
+bright_blue = "{{ colors.terminal_bright_blue.default.hex }}"
+bright_magenta = "{{ colors.terminal_bright_magenta.default.hex }}"
+bright_cyan = "{{ colors.terminal_bright_cyan.default.hex }}"
+bright_foreground = "{{ colors.terminal_bright_white.default.hex }}"
+"#;
 
 struct Parts {
     light: bool,
@@ -441,6 +473,57 @@ pub fn system(home: &Path) -> Option<Theme> {
         })
 }
 
+/// A folder from an XDG variable when it holds an absolute path, else the
+/// usual one under `home`.
+fn xdg(var: &str, home: &Path, usual: &str) -> PathBuf {
+    std::env::var_os(var)
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home.join(usual))
+}
+
+/// Where Noctalia writes Lana's colours: `$XDG_STATE_HOME/lana/noctalia/colors.toml`,
+/// the same path the template's `output_path` names.
+pub fn noctalia_colors_file(home: &Path) -> PathBuf {
+    xdg("XDG_STATE_HOME", home, ".local/state").join("lana/noctalia/colors.toml")
+}
+
+/// Whether Noctalia is set up for this user: its settings folder is there.
+pub fn noctalia_present(home: &Path) -> bool {
+    xdg("XDG_CONFIG_HOME", home, ".config").join("noctalia").is_dir()
+}
+
+/// The «Noctalia» theme: the colours Noctalia last wrote, or, until it has
+/// written them, Tokyo Night under that name, so the choice can be made.
+pub fn noctalia(home: &Path) -> Option<Theme> {
+    let text = std::fs::read_to_string(noctalia_colors_file(home)).ok();
+    noctalia_from(text.as_deref(), noctalia_present(home))
+}
+
+/// The «Noctalia» theme from what Noctalia wrote, if anything, and whether
+/// Noctalia is there at all.
+pub fn noctalia_from(written: Option<&str>, present: bool) -> Option<Theme> {
+    if let Some(t) = written.and_then(|text| from_colors_toml(NOCTALIA, Family::Noctalia, text, false)) {
+        return Some(t);
+    }
+    if !present {
+        return None;
+    }
+    let mut t = builtin().into_iter().find(|t| t.name == "Tokyo Night")?;
+    t.name = NOCTALIA.to_string();
+    t.family = Family::Noctalia;
+    Some(t)
+}
+
+/// When Noctalia last wrote Lana's colours, in ms (0 if never).
+fn noctalia_written(home: &Path) -> u128 {
+    std::fs::metadata(noctalia_colors_file(home))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis())
+}
+
 /// THM-12: the folder to watch for a change of the desktop's theme.
 pub fn system_watch_folder(home: &Path) -> Option<PathBuf> {
     system_theme_files(home)
@@ -453,8 +536,9 @@ pub fn system_watch_folder(home: &Path) -> Option<PathBuf> {
 /// name in `theme.name` and when `colors.toml` was written. Omarchy touches
 /// the same folder to change the wallpaper, and that must reload nothing.
 pub fn system_fingerprint(home: &Path) -> String {
+    let noctalia = noctalia_written(home);
     let Some(colors) = system_theme_files(home).into_iter().find(|f| f.exists()) else {
-        return String::new();
+        return format!("\n\n{noctalia}");
     };
     let name = colors
         .parent()
@@ -466,7 +550,7 @@ pub fn system_fingerprint(home: &Path) -> String {
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map_or(0, |d| d.as_millis());
-    format!("{}\n{written}", name.trim())
+    format!("{}\n{written}\n{noctalia}", name.trim())
 }
 
 /// «tokyo-night» → «Tokyo Night».
@@ -511,6 +595,9 @@ pub fn installed(home: &Path) -> Vec<Theme> {
 pub fn all(home: Option<&Path>) -> Vec<Theme> {
     let mut v = Vec::new();
     if let Some(t) = home.and_then(system) {
+        v.push(t);
+    }
+    if let Some(t) = home.and_then(noctalia) {
         v.push(t);
     }
     v.extend(builtin());
@@ -690,6 +777,93 @@ mod tests {
         for t in builtin() {
             assert_eq!(t.light, t.bg.luminance() > 0.4, "{}: light flag against background {}", t.name, t.bg.to_hex());
         }
+    }
+
+    /// As Noctalia 5.8 renders `NOCTALIA_TEMPLATE` for its own wallpaper.
+    const NOCTALIA_DARK: &str = r##"# Written by Noctalia from Lana's template. Lana reads it for its «Noctalia» theme.
+mode = "dark"
+background = "#131318"
+foreground = "#e4e1e9"
+lighter_background = "#1f1f25"
+dark_background = "#0e0e13"
+dark_foreground = "#c7c5d0"
+accent = "#bdc2ff"
+muted = "#91909a"
+red = "#ffb4ab"
+green = "#bdc2ff"
+yellow = "#c5c4dd"
+blue = "#e7b9d5"
+magenta = "#d5bbf9"
+cyan = "#b5c9d8"
+bright_red = "#ffcbc5"
+bright_green = "#d2d4ff"
+bright_yellow = "#f0cceb"
+bright_blue = "#fcd08e"
+bright_magenta = "#b0ddf9"
+bright_cyan = "#b4dfd9"
+bright_foreground = "#e4e1e9"
+"##;
+    const NOCTALIA_LIGHT: &str = r##"# Written by Noctalia from Lana's template. Lana reads it for its «Noctalia» theme.
+mode = "light"
+background = "#fbf8ff"
+foreground = "#1b1b21"
+lighter_background = "#efedf4"
+dark_background = "#ffffff"
+dark_foreground = "#46464f"
+accent = "#545a92"
+muted = "#777680"
+red = "#ba1a1a"
+green = "#545a92"
+yellow = "#5c5d72"
+blue = "#78536b"
+magenta = "#6b6ea6"
+cyan = "#727188"
+bright_red = "#a5000c"
+bright_green = "#3f489b"
+bright_yellow = "#4c4e6b"
+bright_blue = "#704062"
+bright_magenta = "#575cad"
+bright_cyan = "#626181"
+bright_foreground = "#1b1b21"
+"##;
+
+    #[test]
+    fn noctalia_s_colours_as_its_template_writes_them() {
+        // Every placeholder is one Noctalia knows: the files have none left.
+        for text in [NOCTALIA_DARK, NOCTALIA_LIGHT] {
+            assert!(!text.contains("{{"), "{text}");
+        }
+        assert_eq!(
+            NOCTALIA_TEMPLATE.lines().count(),
+            NOCTALIA_DARK.lines().count(),
+            "one line of the template, one of the file"
+        );
+        let t = noctalia_from(Some(NOCTALIA_DARK), true).unwrap();
+        assert_eq!((t.name.as_str(), t.family, t.light), (NOCTALIA, Family::Noctalia, false));
+        assert_eq!(t.bg, Rgb::hex(0x131318));
+        assert_eq!(t.fg, Rgb::hex(0xe4e1e9));
+        assert_eq!(t.bg_light, Rgb::hex(0x1f1f25));
+        assert_eq!(t.bg_dark, Rgb::hex(0x0e0e13));
+        assert_eq!(t.accent, Rgb::hex(0xbdc2ff));
+        assert_eq!(t.red, Rgb::hex(0xffb4ab));
+        assert_eq!(t.ansi[9], Rgb::hex(0xffcbc5), "bright red");
+        let t = noctalia_from(Some(NOCTALIA_LIGHT), true).unwrap();
+        assert!(t.light);
+        assert_eq!(t.bg, Rgb::hex(0xfbf8ff));
+    }
+
+    #[test]
+    fn noctalia_before_it_writes_and_without_it() {
+        // Not written yet: offered all the same, with Tokyo Night's colours.
+        let t = noctalia_from(None, true).unwrap();
+        assert_eq!((t.name.as_str(), t.family), (NOCTALIA, Family::Noctalia));
+        let tokyo = builtin().into_iter().find(|t| t.name == "Tokyo Night").unwrap();
+        assert_eq!(t.bg, tokyo.bg);
+        // A broken file is as no file.
+        assert_eq!(noctalia_from(Some("mode = \"dark\""), true).unwrap().bg, tokyo.bg);
+        // No Noctalia, no theme; but what it wrote counts even so.
+        assert!(noctalia_from(None, false).is_none());
+        assert!(noctalia_from(Some(NOCTALIA_DARK), false).is_some());
     }
 
     #[test]

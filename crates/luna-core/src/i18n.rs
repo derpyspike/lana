@@ -125,6 +125,7 @@ const EN: &[(&str, &str)] = &[
     ("Del sistema", "System"),
     ("Del sistema (%1)", "System (%1)"),
     ("La de Omarchy, como Files", "Omarchy's, like Files"),
+    ("La de Noctalia", "Noctalia's"),
     ("nuevo grupo", "new group"),
     (
         "De arriba abajo = de izquierda a derecha. Marca para mostrar y usa las separaciones para formar grupos (con el estilo «Iconos juntos» cada grupo va unido).",
