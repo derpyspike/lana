@@ -152,7 +152,7 @@ mod tests {
         v.iter().map(Entry::display_name).collect()
     }
 
-    /// The order REQUISITOS-RUST.md gives for MOD-40 in Spanish. Names joined
+    /// The order REQUIREMENTS.md gives for MOD-40 in Spanish. Names joined
     /// by `=` there compare equal and are given here one per group.
     #[test]
     fn mod_40_order_in_spanish() {

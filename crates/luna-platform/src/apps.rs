@@ -15,7 +15,7 @@
 //! default — and what works is opening with the system's default
 //! application ([`crate::open`]), running a program and opening a terminal.
 //!
-//! Where REQUISITOS-RUST.md and the freedesktop rules differ, the code says
+//! Where REQUIREMENTS.md and the freedesktop rules differ, the code says
 //! which one it follows and why.
 
 use std::collections::{HashMap, HashSet};
@@ -422,7 +422,7 @@ impl Apps {
     /// APP-01, APP-02: reads every entry of the application folders. The
     /// first folder that has an id wins.
     ///
-    /// Beyond REQUISITOS-RUST.md, from the freedesktop rules: an entry not
+    /// Beyond REQUIREMENTS.md, from the freedesktop rules: an entry not
     /// meant for the running desktop (`OnlyShowIn`, `NotShowIn`) or whose
     /// `TryExec` program is not installed is hidden like a `Hidden` one; and
     /// an entry with `Hidden=true` takes its id even if it is not a valid
@@ -584,7 +584,7 @@ impl Apps {
 /// comments and the applications that were already there for this type,
 /// which stay behind the new one.
 ///
-/// REQUISITOS-RUST.md has `xdg-mime default` do this; writing the file here
+/// REQUIREMENTS.md has `xdg-mime default` do this; writing the file here
 /// needs no program installed and gives the same result.
 pub fn with_default(text: &str, mime: &str, id: &str) -> String {
     let mut out: Vec<String> = Vec::new();
@@ -902,7 +902,7 @@ impl Launcher {
     /// user's folder, or the one the entry asks for.
     ///
     /// With `uwsm-app` it is `uwsm-app -- ID.desktop files…`, which reads
-    /// the entry itself. Without it REQUISITOS-RUST.md calls `gtk-launch`;
+    /// the entry itself. Without it REQUIREMENTS.md calls `gtk-launch`;
     /// here the `Exec` line is expanded instead ([`expand_exec`]), behind
     /// the terminal's command if the entry wants a terminal, so nothing has
     /// to be installed. Empty if `Exec` cannot be understood.
@@ -1050,7 +1050,7 @@ pub enum ProgramKind {
 }
 
 /// PAN-23, APP-12: the types that are programs. `text/x-shellscript` is
-/// not in REQUISITOS-RUST.md, but it is the name shared-mime-info 2.x
+/// not in REQUIREMENTS.md, but it is the name shared-mime-info 2.x
 /// gives a shell script (`application/x-shellscript` is now its alias), so
 /// without it no shell script would be one.
 pub fn program_kind(mime: &str) -> Option<ProgramKind> {

@@ -2,7 +2,7 @@
 
 Everything Luna 1.5.1 does (README, «Qué hace») against what the Rust version
 does, in the order it will be built. Each line names the part of
-[REQUISITOS-RUST.md](REQUISITOS-RUST.md) it comes from. One item at a time:
+[REQUIREMENTS.md](REQUIREMENTS.md) it comes from. One item at a time:
 it is ticked only when it works, has its tests where logic is involved, and
 was tried in the window.
 

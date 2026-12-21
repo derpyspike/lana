@@ -7,7 +7,7 @@
 //! given is set, and hand the results over in batches as they are found.
 //!
 //! Where Luna 1.5.1 left something to be desired (the «Dudas» of that part of
-//! REQUISITOS-RUST.md) this does not copy it:
+//! REQUIREMENTS.md) this does not copy it:
 //! - a small batch does not wait for the next result: it goes out once it is
 //!   150 ms old, whatever the walk is doing;
 //! - reaching the limit is told ([`Outcome::more`]), and so is a missing `rg`

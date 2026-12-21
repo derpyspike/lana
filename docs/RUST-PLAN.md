@@ -2,7 +2,7 @@
 
 Branch `lana-rs` (Lana, based on Luna; `luna-rs` until 2026-12-21). The C++/Qt version in `src/` stays the released one until
 this reaches parity (PLAN-01). The full requirements are in
-[`REQUISITOS-RUST.md`](REQUISITOS-RUST.md); this file records what was
+[`REQUIREMENTS.md`](REQUIREMENTS.md); this file records what was
 checked against the code before starting, the decisions that differ from that
 document, and what exists so far.
 
@@ -10,7 +10,7 @@ Checked on 18 December 2026 against Luna 1.5.1 (`d22489b`).
 
 ## Decisions
 
-| Topic | REQUISITOS-RUST.md | This branch | Why |
+| Topic | REQUIREMENTS.md | This branch | Why |
 |---|---|---|---|
 | Interface | Qt Quick through CXX-Qt | **egui/eframe 0.38**, the toolkit Cid uses | The aim is to leave C++ behind. Qt keeps a C++ toolchain and a C++ runtime in every build. Cid already ships on Linux and Windows with egui. |
 | Systems | Linux, then Windows | Linux, Windows **and macOS** | Asked for. Everything used so far builds on the three. |
@@ -25,7 +25,7 @@ knows the toolkit) and `luna` (the executable). `luna-media` comes with phase 4.
 
 ### The risk of the interface decision
 
-REQUISITOS-RUST.md rules out toolkits that cannot drag files to and from other
+REQUIREMENTS.md rules out toolkits that cannot drag files to and from other
 applications (UI-01). As of today:
 
 - eframe 0.38 sits on winit 0.30, which receives dropped files on Windows,
@@ -70,7 +70,7 @@ grim foto.png                               # what it looks like
 mouse that is not there (`zwlr_virtual_pointer`); the runtime folder must
 have a short path or sway cannot make its socket.
 
-## Where REQUISITOS-RUST.md does not match Luna 1.5.1
+## Where REQUIREMENTS.md does not match Luna 1.5.1
 
 The document describes 1.5.0 plus unpublished work; 1.5.1 then fixed several
 things without the text being updated. Follow the code in these:

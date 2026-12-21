@@ -258,3 +258,12 @@ looked over and corrected.
   and stars, the crescent tilted the other way. It is the header's
   button, the About window's picture, the window's icon and the installed
   `lana-rs` icon; `data/luna.svg` stays as Julio's.
+- **The documents are in English** (Jenny): the README is rewritten as
+  Lana's, in English, without Nix instructions; Luna's specification and
+  the Rust requirements are translated and renamed `docs/SPECIFICATION.md`
+  and `docs/REQUIREMENTS.md`, with every requirement ID, path and code
+  span unchanged. The program's own texts quoted in «» stay in Spanish,
+  as the code writes them, sometimes with an English gloss after them;
+  the program itself still speaks Spanish and English. The packaging
+  scripts' messages are in English too, and `update-yaru.sh` now drops
+  the icon names that differ only in case.

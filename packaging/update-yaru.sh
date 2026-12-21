@@ -10,7 +10,7 @@
 # them) and the 256x256@2x folders (512 px pictures; Luna draws at most
 # 192 px and scales down from 256x256).
 set -eu
-src=${1:?"uso: $0 <paquete yaru-icon-theme | carpeta con Yaru*> [versión]"}
+src=${1:?"usage: $0 <yaru-icon-theme package | folder with Yaru*> [version]"}
 version=${2:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest="$root/data/icons"
@@ -24,7 +24,7 @@ if [ -f "$src" ]; then
 else
   from=$src
 fi
-[ -f "$from/Yaru/index.theme" ] || { echo "No hay un tema Yaru en $from" >&2; exit 1; }
+[ -f "$from/Yaru/index.theme" ] || { echo "There is no Yaru theme in $from" >&2; exit 1; }
 
 mkdir -p "$dest"
 rm -rf "$dest"/Yaru*
@@ -39,7 +39,13 @@ done
 # links into what was dropped
 find "$dest" -xtype l -delete
 find "$dest" -type d -empty -delete
-echo "${version:-desconocida}" > "$dest/YARU_VERSION"
+# names that differ only in case (org.gnome.Gedit beside org.gnome.gedit):
+# macOS and Windows can't keep both, so only the lowercase one stays
+find "$dest" \( -type f -o -type l \) -name '*[A-Z]*' | while IFS= read -r f; do
+  low="$(dirname "$f")/$(basename "$f" | tr '[:upper:]' '[:lower:]')"
+  if [ "$f" != "$low" ] && { [ -e "$low" ] || [ -L "$low" ]; }; then rm -f "$f"; fi
+done
+echo "${version:-unknown}" > "$dest/YARU_VERSION"
 
-printf 'Yaru %s en %s: %s temas, %s\n' "$(cat "$dest/YARU_VERSION")" "$dest" \
+printf 'Yaru %s in %s: %s themes, %s\n' "$(cat "$dest/YARU_VERSION")" "$dest" \
   "$(find "$dest" -mindepth 1 -maxdepth 1 -name 'Yaru*' | wc -l)" "$(du -sh --apparent-size "$dest" | cut -f1)"

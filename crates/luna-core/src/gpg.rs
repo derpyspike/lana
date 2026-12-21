@@ -1,7 +1,7 @@
 //! Encrypting and decrypting with GnuPG (GPG-01 to 32): what `gpg` is asked,
 //! how its answers are read, and the two jobs.
 //!
-//! Where this differs from REQUISITOS-RUST.md, on purpose:
+//! Where this differs from REQUIREMENTS.md, on purpose:
 //! - **The password goes down gpg's standard input** (`--passphrase-fd 0`),
 //!   not down a pipe numbered 3 (GPG-03). Handing a child an extra descriptor
 //!   takes `unsafe` on Unix and cannot be done the same way on Windows; the

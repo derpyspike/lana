@@ -4,7 +4,7 @@
 //! each conflict of names through a function.
 //!
 //! Where Luna 1.5.1 could lose data, this does not do the same (part D of
-//! REQUISITOS-RUST.md, «Dudas y posibles fallos», 1 to 3):
+//! REQUIREMENTS.md, «Doubts and possible bugs», 1 to 3):
 //! - Replace builds the new item under a temporary name and swaps it in at
 //!   the end, so a copy that fails or is cancelled leaves the old one.
 //! - «The same folder» and «inside itself» are decided on the real files,
@@ -1045,7 +1045,7 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
-    /// «Dudas y posibles fallos» 2: by the text of the paths these looked
+    /// «Doubts and possible bugs» 2: by the text of the paths these looked
     /// like other folders, and Replace deleted the only original.
     #[cfg(unix)]
     #[test]
@@ -1218,7 +1218,7 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
-    /// «Dudas y posibles fallos» 1: the old one went before the copy began.
+    /// «Doubts and possible bugs» 1: the old one went before the copy began.
     #[cfg(unix)]
     #[test]
     fn fallo_1_a_replace_that_fails_keeps_the_old_one() {
@@ -1246,7 +1246,7 @@ mod tests {
         fs::remove_dir_all(&d).unwrap();
     }
 
-    /// «Dudas y posibles fallos» 3: moving /x/d/d to /x offered to replace
+    /// «Doubts and possible bugs» 3: moving /x/d/d to /x offered to replace
     /// the folder /x/d, which went with the source inside.
     #[test]
     fn fallo_3_a_folder_that_holds_the_source_is_not_replaced() {

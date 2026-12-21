@@ -12,7 +12,7 @@
 //! `aliases`, `subclasses`, `generic-icons`, `icons`, and the comment of a
 //! type from its own `<media>/<subtype>.xml` the first time it is asked for.
 //!
-//! Where the rules are not written in REQUISITOS-RUST.md they are the ones
+//! Where the rules are not written in REQUIREMENTS.md they are the ones
 //! of Qt's `QMimeDatabase`, which is what Luna 1.5.1 asks.
 
 use crate::i18n::Lang;

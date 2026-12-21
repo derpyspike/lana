@@ -3,7 +3,7 @@
 //! answers are read. No window: the texts and the commands.
 //!
 //! Every command is made by [`Repo::cmd`], so all of them carry what
-//! `git.rs` explains. On top of that, as part H of REQUISITOS-RUST.md asks:
+//! `git.rs` explains. On top of that, as part H of REQUIREMENTS.md asks:
 //! - paths are names, not patterns (`GIT_LITERAL_PATHSPECS=1`, FALLO-23),
 //!   and always after `--`;
 //! - «Descartar cambios» never deletes a file that was only added

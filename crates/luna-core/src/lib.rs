@@ -1,6 +1,6 @@
 //! Luna's core: everything that does not draw and does not depend on one
 //! operating system. Requirement ids (MOD-40, SET-01…) refer to
-//! docs/REQUISITOS-RUST.md; docs/RUST-PLAN.md lists where the code follows
+//! docs/REQUIREMENTS.md; docs/RUST-PLAN.md lists where the code follows
 //! Luna 1.5.1 instead of that document.
 
 pub mod actions;
