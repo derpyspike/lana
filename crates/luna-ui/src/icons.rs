@@ -23,8 +23,8 @@ pub struct Icons {
     logo: RefCell<HashMap<u32, Option<TextureHandle>>>,
 }
 
-/// Luna's own icon, for the menu button (ICO-13).
-const LOGO: &[u8] = include_bytes!("../../../data/luna.svg");
+/// Lana's own icon, for the menu button (ICO-13), the About window and the window's icon.
+const LOGO: &[u8] = include_bytes!("../../../data/lana.svg");
 
 /// Where icon themes may be, best first (ICO-03): the user's, the system's,
 /// and then those that come with Luna (ICO-05), so that a theme installed on

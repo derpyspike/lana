@@ -62,7 +62,7 @@
             filter = path: type:
               let rel = pkgs.lib.removePrefix (toString ./. + "/") (toString path);
               in builtins.any (p: rel == p || pkgs.lib.hasPrefix (p + "/") rel || pkgs.lib.hasPrefix (rel + "/") (p + "/"))
-                [ "Cargo.toml" "Cargo.lock" "crates" "i18n/luna_en_US.ts" "data/icons" "data/luna.svg" "data/luna.desktop" "data/lana-rs.portal" ];
+                [ "Cargo.toml" "Cargo.lock" "crates" "i18n/luna_en_US.ts" "data/icons" "data/lana.svg" "data/luna.desktop" "data/lana-rs.portal" ];
           };
           cargoLock.lockFile = ./Cargo.lock;
           nativeBuildInputs = [ pkgs.pkg-config pkgs.makeWrapper pkgs.rustPlatform.bindgenHook ];
@@ -77,7 +77,7 @@
             cp -r data/icons $out/share/lana/icons
             # CLI-04: its entry in the desktop's menu, from Luna's, with
             # lana-rs for every name so it can be installed beside Luna.
-            install -Dm644 data/luna.svg $out/share/icons/hicolor/scalable/apps/lana-rs.svg
+            install -Dm644 data/lana.svg $out/share/icons/hicolor/scalable/apps/lana-rs.svg
             sed -e 's/^Exec=luna/Exec=lana-rs/' -e 's/^Icon=luna$/Icon=lana-rs/' \
                 -e 's/^StartupWMClass=luna$/StartupWMClass=lana-rs/' -e 's/^Name=Luna$/Name=Lana/' \
                 data/luna.desktop > lana-rs.desktop

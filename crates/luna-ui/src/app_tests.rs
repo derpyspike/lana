@@ -609,6 +609,8 @@ fn ops_32_links_from_the_menu_and_by_dragging() {
     w.h.step();
     w.h.step();
     w.button("Crear enlace");
+    // A link is made by a job (OPS-01): wait for it, not for frames.
+    w.until_jobs_end();
     w.settle();
     assert_eq!(w.on_disk(), "a (copia).txt a.txt sub");
     assert_eq!(std::fs::read_link(w.dir.join("a (copia).txt")).unwrap(), w.dir.join("a.txt"));
@@ -620,6 +622,7 @@ fn ops_32_links_from_the_menu_and_by_dragging() {
     assert_eq!(w.app().note.as_deref(), Some("Deshecho: crear enlace a «a (copia).txt»"));
     // Dragged with Ctrl+Shift onto a folder (DND-05).
     w.drag("a.txt", "sub", CTRL | SHIFT);
+    w.until_jobs_end();
     w.settle();
     assert_eq!(w.on_disk(), "a.txt sub");
     assert_eq!(std::fs::read_link(w.dir.join("sub/a.txt")).unwrap(), w.dir.join("a.txt"));

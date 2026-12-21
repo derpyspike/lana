@@ -252,3 +252,9 @@ looked over and corrected.
   and its `acciones` are copied; Luna's files are only read. Its caches
   move to `lana/` too (`members`, `office`, the thumbnails on Windows and
   macOS); the freedesktop thumbnail cache stays shared, as it is meant to.
+- **Lana's logo** (Jenny): Lana, a white Maltese, lying on a woolly moon,
+  drawn after a photo of her (`data/lana.svg`, made by
+  `data/make-lana-logo.py`). It is the pair of Luna's: the same tile, sky
+  and stars, the crescent tilted the other way. It is the header's
+  button, the About window's picture, the window's icon and the installed
+  `lana-rs` icon; `data/luna.svg` stays as Julio's.
