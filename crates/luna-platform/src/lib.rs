@@ -18,6 +18,7 @@ pub mod private;
 pub mod pty;
 pub mod remote;
 pub mod run;
+pub mod tailscale;
 pub mod trashbin;
 pub mod watch;
 pub mod workspaces;

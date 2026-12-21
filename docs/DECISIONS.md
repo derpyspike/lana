@@ -282,3 +282,15 @@ looked over and corrected.
   its own already running), the first new window is moved after 1.5 s,
   and that window could, rarely, be another program's that opened at the
   same moment. If niri did not answer before the start, nothing is moved.
+- **Beyond Luna** (Jenny): Lana grows past Luna 1.5.1, in this order:
+  Tailscale (Taildrop and Taildrive), a gallery view, Paperless-ngx as a
+  place, LocalSend and sharing a folder over HTTP, an Android app; and
+  Syncthing marks, «Abrir en Forgejo/GitHub», checksums and a disk-usage
+  view, all listed in TODO part 8. The rules they share: Lana keeps
+  asking other programs for the system's work (`tailscale`, `gio`); any
+  server Lana itself opens (LocalSend, the folder over HTTP) is off
+  until turned on, asks before taking files, and is reviewed for safety;
+  tokens go to the system's keyring, never to `lana.conf`. Android is
+  option A: a native Kotlin/Compose app over `luna-core` built for
+  Android, not the egui window on a phone.
+

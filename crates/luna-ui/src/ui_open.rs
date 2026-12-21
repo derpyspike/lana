@@ -107,6 +107,15 @@ pub(super) struct State {
     /// The tests: what `niri msg --json` would answer (workspaces,
     /// windows). With it niri is «there».
     pub(super) niri: Option<(String, String)>,
+    /// Taildrop's devices for the submenu that is open, as the workspaces.
+    taildrop: Option<Vec<luna_platform::tailscale::Device>>,
+    taildrop_for: Option<(PathBuf, u64)>,
+    taildrop_rx: Option<Receiver<Vec<luna_platform::tailscale::Device>>>,
+    /// What each sending ended with, to be told.
+    taildrop_notes: Vec<Receiver<String>>,
+    /// The tests: what `tailscale file cp --targets` would answer. With it
+    /// Tailscale is «there».
+    pub(super) tailscale: Option<String>,
 }
 
 /// The compositors that can open a file on another workspace.
@@ -131,6 +140,11 @@ pub(super) enum Act {
     DiskUsage(PathBuf),
     /// MNU-33: with their default applications, on that workspace.
     Workspace { files: Vec<PathBuf>, id: i64 },
+    /// Sent with Taildrop to a device of the tailnet.
+    Taildrop {
+        files: Vec<PathBuf>,
+        device: luna_platform::tailscale::Device,
+    },
     /// PRO-01.
     Properties(Vec<PathBuf>),
     /// MNU-31: into a folder.
@@ -145,6 +159,7 @@ impl App {
         match act {
             Act::OpenWith { id, files } => self.ui_open_with_app(&id, &files),
             Act::Workspace { files, id } => self.ui_open_on_workspace(files, id),
+            Act::Taildrop { files, device } => self.ui_open_taildrop_send(files, device),
             Act::OtherApp { files, always } => self.ui_open_other_app(files, always),
             Act::Terminal(dir) => {
                 let launch = self.ui_open_launcher().terminal_here(&dir);
@@ -178,6 +193,22 @@ impl App {
         if let Some(found) = self.ui_open.workspaces_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
             self.ui_open.workspaces = Some(found);
             self.ui_open.workspaces_rx = None;
+        }
+        if let Some(found) = self.ui_open.taildrop_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.ui_open.taildrop = Some(found);
+            self.ui_open.taildrop_rx = None;
+        }
+        let mut told = None;
+        self.ui_open.taildrop_notes.retain(|rx| match rx.try_recv() {
+            Ok(note) => {
+                told = Some(note);
+                false
+            }
+            Err(std::sync::mpsc::TryRecvError::Empty) => true,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => false,
+        });
+        if told.is_some() {
+            self.note = told;
         }
         // The tests never read the system's applications: they hand theirs over.
         if !self.ui_open.load_started && self.fake_bin.is_none() {
@@ -584,7 +615,98 @@ impl App {
             }
         });
         self.ui_open_workspace_menu(ui, &files);
+        self.ui_open_taildrop_menu(ui, &files);
         true
+    }
+
+    /// Is Tailscale's command there?
+    fn ui_open_tailscale(&self) -> bool {
+        if self.fake_bin.is_some() {
+            return self.ui_open.tailscale.is_some();
+        }
+        self.ui_open_program("tailscale")
+    }
+
+    /// «Enviar con Taildrop»: the devices of the tailnet that may take
+    /// files, asked for when the submenu opens; those not on line shown,
+    /// but not offered. Only files: Taildrop sends no folders.
+    fn ui_open_taildrop_menu(&mut self, ui: &mut egui::Ui, files: &[PathBuf]) {
+        if !self.ui_open_tailscale() || files.is_empty() || !files.iter().all(|f| f.is_file()) {
+            return;
+        }
+        let files = files.to_vec();
+        self.ui_open_submenu(ui, "network", self.t("Enviar con Taildrop"), |app, ui| {
+            app.ui_open_taildrop_ask(ui.ctx(), &files[0]);
+            let Some(found) = app.ui_open.taildrop.clone() else {
+                app.menu_row(ui, "", app.t("Buscando dispositivos…"), "", false);
+                return;
+            };
+            if found.is_empty() {
+                app.menu_row(ui, "", app.t("Ningún dispositivo"), "", false);
+            }
+            for device in found {
+                let label = if device.online {
+                    device.name.clone()
+                } else {
+                    fill(app.t("%1 (desconectado)"), &[&device.name])
+                };
+                if app.menu_row(ui, "", &label, "", device.online) {
+                    app.acts.push(super::Act::UiOpen(Act::Taildrop { files: files.clone(), device }));
+                }
+            }
+        });
+    }
+
+    /// The devices, asked once each time the submenu opens (5 s at most),
+    /// never on the interface's thread.
+    fn ui_open_taildrop_ask(&mut self, ctx: &egui::Context, first: &Path) {
+        let frame = ctx.cumulative_pass_nr();
+        let shown = matches!(&self.ui_open.taildrop_for, Some((path, at)) if path == first && frame <= at + 1);
+        self.ui_open.taildrop_for = Some((first.to_owned(), frame));
+        if shown {
+            return;
+        }
+        self.ui_open.taildrop = None;
+        if let Some(targets) = &self.ui_open.tailscale {
+            self.ui_open.taildrop = Some(luna_platform::tailscale::read_targets(targets));
+            return;
+        }
+        let (tx, rx) = channel();
+        self.ui_open.taildrop_rx = Some(rx);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let cmd = luna_core::proc::Cmd::new("tailscale").args(["file", "cp", "--targets"]);
+            let text = luna_core::proc::run(&cmd, None, Some(Duration::from_secs(5)), None)
+                .map(|out| out.stdout_text())
+                .unwrap_or_default();
+            if tx.send(luna_platform::tailscale::read_targets(&text)).is_ok() {
+                ctx.request_repaint();
+            }
+        });
+    }
+
+    /// Sends `files` with `tailscale file cp`, on a thread for as long as
+    /// it takes; how it ended is told in the status bar.
+    fn ui_open_taildrop_send(&mut self, files: Vec<PathBuf>, device: luna_platform::tailscale::Device) {
+        let argv = luna_platform::tailscale::send(&files, &device);
+        let dir = self.path.clone();
+        if self.fake_bin.is_some() {
+            self.ui_open.launched.push(Launch { argv, dir });
+            return;
+        }
+        let (sent, failed) = (fill(self.t("Enviado a %1."), &[&device.name]), self.t("No se pudo enviar a %1: %2").to_string());
+        self.note = Some(fill(self.t("Enviando a %1…"), &[&device.name]));
+        let (tx, rx) = channel();
+        self.ui_open.taildrop_notes.push(rx);
+        std::thread::spawn(move || {
+            let cmd = luna_core::proc::Cmd::new(&argv[0]).args(&argv[1..]);
+            let note = match luna_core::proc::run(&cmd, None, None, None) {
+                Ok(out) if out.ok() => sent,
+                Ok(out) => fill(&failed, &[&device.name, &luna_platform::tailscale::reason(&out.stderr_text())]),
+                Err(luna_core::proc::RunError::Missing(name) | luna_core::proc::RunError::Io(name)) => fill(&failed, &[&device.name, &name]),
+            };
+            let _ = tx.send(note);
+        });
     }
 
     /// Is this Hyprland (Omarchy's desktop), with its `hyprctl`, or niri,

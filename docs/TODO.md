@@ -141,3 +141,18 @@ and where Windows or macOS cannot do it the entry is hidden there, not broken.
   - 22 has its tests too (`fallo_22_…` in `ui_term_tests.rs` and `pty.rs`): control characters never reach the shell from a paste, a name or a `cd`.
 - [~] Takes over from an installed Luna 1.5.1: Lana (`lana-rs`, Jenny's choice of 2026-12-21) keeps its settings in `lana/lana.conf` in Luna's format (texts quoted as Qt does, saves like `sync()`, «Del sistema» kept), and on its first start copies Luna's `luna/luna.conf` and `luna/acciones` (tested; seen in the rig with a copy of a real file, Luna's left byte for byte). Missing: on Windows and macOS Luna's settings are in the registry and a property list, not copied
 - [x] English taken from Luna's own `i18n/luna_en_US.ts` (882 texts, built into the program); the tables of `luna-core` only add what that file does not have. Seen in a real window
+
+## 8. Beyond Luna 1.5.1 (Jenny, 2026-12-21)
+
+New things Lana does that Luna never did. In this order (DECISIONS, 2026-12-21).
+
+- [~] Tailscale: send files to a device of the tailnet (Taildrop, `tailscale file cp`, the devices from `tailscale file cp --targets`) — **done**: «Enviar con Taildrop» in the menu of files (not folders), the devices on line first, those off line shown but not offered, sent by address on a thread, how it ended told in the status bar; a window test with Tailscale's answer fed in. Missing: never sent for real (it would reach one of Jenny's devices). Still to do: receive them into `~/Downloads/Taildrop` while Lana runs (`tailscale file get --wait --loop`), with a note; Taildrive shares as places (WebDAV at `100.100.100.100:8080`, through GVFS) and «Compartir en el tailnet» on a folder (`tailscale drive share`). Seen on 2026-12-21: this laptop may send (61 devices, 32 online); Taildrive needs `drive:share`/`drive:access` in the tailnet's `nodeAttrs`, and `drive` needs the user as Tailscale's operator (`tailscale set --operator=j`, Jenny's to do)
+- [ ] Gallery: a view of big thumbnails in justified rows, grouped by the date the photo was taken; a photo opens full screen with ← →, zoom, slideshow and its details (EXIF, GPS)
+- [ ] Paperless-ngx as a place (`paperless://`): its tags, types and correspondents as folders, its search, previews; a document copied out is its PDF, a PDF dropped in is uploaded; the token in the system's keyring. Tried against a Paperless of its own (a container) unless Jenny gives one
+- [ ] LocalSend, the real protocol (v2: discovery by multicast, HTTPS with its own certificate), to and from the LocalSend apps; receiving always asks first. And «Compartir esta carpeta»: a read-only web page of the folder (downloads, optional uploads), its address and a QR code, bound to the LAN or tailnet address, a random token, off by default and when Lana closes. Both reviewed for safety before they count as done
+- [ ] Android: a Kotlin/Compose app that calls `luna-core` built for Android (option A, Jenny), as luna-android does for the C++ Luna; `luna-platform` gets an Android flavour for storage. Tried on a real phone
+- [ ] Syncthing: folders it syncs marked (in sync, syncing, conflict) from its REST API, and a «Conflictos» place with the `.sync-conflict` files
+- [ ] «Abrir en Forgejo/GitHub» in the git menu: the file, at its line where there is one, on the remote's web page
+- [ ] Checksums: «Calcular SHA-256» (and others), and a `.sha256`, `.sha256sum` or `.sig` dropped on a file checks it
+- [ ] Disk usage: a folder as a treemap or rings, measured on a thread with the walk that finds duplicates
+

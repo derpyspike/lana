@@ -80,4 +80,11 @@ pub(crate) const EN: &[(&str, &str)] = &[
         "No hay una aplicación predeterminada para abrirlo.",
         "There is no default application to open it.",
     ),
+    ("Enviar con Taildrop", "Send with Taildrop"),
+    ("Buscando dispositivos…", "Looking for devices…"),
+    ("Ningún dispositivo", "No devices"),
+    ("%1 (desconectado)", "%1 (offline)"),
+    ("Enviado a %1.", "Sent to %1."),
+    ("Enviando a %1…", "Sending to %1…"),
+    ("No se pudo enviar a %1: %2", "Could not send to %1: %2"),
 ];

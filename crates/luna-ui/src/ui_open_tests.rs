@@ -565,6 +565,27 @@ fn mnu_33_open_on_another_workspace_on_niri() {
     );
 }
 
+/// Taildrop: the devices that may take files, those on line first; one
+/// off line is shown but not offered; the files go to the device's address.
+#[test]
+fn taildrop_sends_files_to_a_device() {
+    // Without Tailscale: no such row.
+    let (mut w, _) = with_apps("taildrop-none", &["a.txt"]);
+    menu(&mut w, "a.txt");
+    assert!(w.h.query_by_label("Enviar con Taildrop").is_none());
+    let (mut w, _) = with_apps("taildrop", &["a.txt"]);
+    w.app_mut().ui_open.tailscale = Some("100.1.1.1\tzapdos\n100.2.2.2\taquana\toffline; last seen 3h ago\n100.3.3.3\tarticuno\n".to_string());
+    let w = &mut w;
+    menu(w, "a.txt");
+    w.button("Enviar con Taildrop");
+    w.h.step();
+    w.h.get_by_label("aquana (desconectado)");
+    w.button("articuno");
+    let a = w.dir.join("a.txt");
+    let argv: Vec<std::ffi::OsString> = ["tailscale", "file", "cp", &a.to_string_lossy(), "100.3.3.3:"].iter().map(Into::into).collect();
+    assert_eq!(launched(w), [Launch { argv, dir: w.dir.clone() }]);
+}
+
 #[test]
 fn pro_07_in_the_trash_the_original_location() {
     let mut w = window("properties-trash", 2, &["a.txt", "b.txt"]);
