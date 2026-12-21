@@ -293,4 +293,13 @@ looked over and corrected.
   tokens go to the system's keyring, never to `lana.conf`. Android is
   option A: a native Kotlin/Compose app over `luna-core` built for
   Android, not the egui window on a phone.
-
+- **Folders let go on «Marcadores» (fix)**: Jenny found that dragging a
+  folder onto the Marcadores header did nothing. A drag inside Lana's own
+  window goes through the system's drag, and the system tells «ended»
+  together with «dropped»; «ended» had already emptied `dragging`, so the
+  header saw no folder being dragged in the frame of the drop. It now
+  takes, like any folder row (`takes_drop`), what the system drags when
+  nothing of ours is; files among it are still left out. Folders dragged
+  in from other programs become bookmarks the same way. Test
+  `sid_29_a_folder_let_go_on_the_bookmarks_header`; seen in a headless
+  window with a real drag.

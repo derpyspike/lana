@@ -1530,7 +1530,15 @@ impl App {
 
     /// SID-29: folders dragged over `rect` would become bookmarks.
     fn ui_places_bookmark_drop(&self, ui: &egui::Ui, rect: Rect, dropping: &mut Option<(PathBuf, Rect)>) {
-        let folders = self.dragging.as_ref().is_some_and(|d| d.iter().any(|p| p.is_dir()));
+        // As `takes_drop`: with nothing of ours dragged, a drag from the
+        // system's. That includes this window's own drag in the frame it
+        // lands: the system tells «ended» with «dropped», and «ended» has
+        // already let go of `dragging`. What is not a folder is left out
+        // when it lands (`ui_places_dropped`).
+        let folders = match &self.dragging {
+            Some(d) => d.iter().any(|p| p.is_dir()),
+            None => self.foreign_drag,
+        };
         let over = ui.input(|i| i.pointer.latest_pos()).is_some_and(|p| rect.contains(p));
         if folders && over && self.ui_places_section("sidebar/bookmarks") {
             *dropping = Some((PathBuf::from(BOOKMARK_DROP), rect));

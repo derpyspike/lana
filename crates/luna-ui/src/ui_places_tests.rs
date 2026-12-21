@@ -352,6 +352,33 @@ fn sid_05_06_26_bookmarks() {
 }
 
 #[test]
+fn sid_29_a_folder_let_go_on_the_bookmarks_header() {
+    let mut w = window("places-bookmark-drop", 2, &["a.txt", "sub/"]);
+    let file = w.dir.parent().unwrap().join("bookmarks");
+    // The header is painted, not a node: the 24 px under Papelera.
+    let trash = w.h.get_by_label("Papelera").rect();
+    let header = egui::pos2(trash.center().x, trash.bottom() + 12.0);
+    // As the system's drag ends in the window it began in (Jenny found it
+    // doing nothing): «ended» comes with «dropped», so nothing is ours
+    // to drag any more when the drop is seen; only that one goes on over
+    // the window.
+    w.app_mut().dnd_over = true;
+    w.h.hover_at(header);
+    w.h.step();
+    w.h.step();
+    let (sub, a) = (w.dir.join("sub"), w.dir.join("a.txt"));
+    w.app_mut().landed = Some((vec![sub, a], false, true));
+    w.h.step();
+    w.h.step();
+    w.settle();
+    // The folder, not the file; and nothing copied or moved.
+    let uri = format!("file://{}/sub", w.dir.display());
+    assert_eq!(std::fs::read_to_string(&file).unwrap_or_default(), format!("{uri}\n"));
+    assert!(w.app().jobs.is_empty());
+    assert!(w.dir.join("sub").is_dir() && w.dir.join("a.txt").is_file());
+}
+
+#[test]
 #[cfg_attr(not(target_os = "linux"), ignore = "mounting is Linux only (devices::SUPPORTED)")]
 fn sid_22_24_mounting_records_the_command() {
     let mut w = window("places-mount", 2, &["a.txt"]);
