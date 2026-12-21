@@ -907,6 +907,7 @@ impl App {
         look::apply(ctx, &self.theme);
         self.settings.set("look/theme", &self.theme.name);
         self.save_settings();
+        self.noctalia_follow(ctx);
     }
 
     fn set_view(&mut self, view: View) {

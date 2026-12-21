@@ -142,7 +142,7 @@ impl App {
     /// Noctalia's settings (once a run; nothing if Noctalia is not there),
     /// Noctalia is asked to write the colours if they changed or were never
     /// written, and the file it writes is watched from then on.
-    fn noctalia_follow(&mut self, ctx: &egui::Context) {
+    pub(super) fn noctalia_follow(&mut self, ctx: &egui::Context) {
         if !self.ui_settings.live || !self.settings.text("look/theme").eq_ignore_ascii_case(theme::NOCTALIA) {
             return;
         }
