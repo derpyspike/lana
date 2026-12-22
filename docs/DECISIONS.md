@@ -336,3 +336,10 @@ looked over and corrected.
   a status-bar button; off by default, as Luna has no pane. It waits
   150 ms for the selection to settle and plays no songs: walking a folder
   of photos or music with the arrows must stay quick and quiet.
+- **Wide Markdown in the pane (fix)**: Jenny's 61 KB code review showed
+  in the Space window but not in the pane. Its tables' cells were laid out
+  with no width limit, so one long cell made the content thousands of
+  points wide; in the main window that pushed the pane off the screen
+  (x = 6,020 in a 1,280-wide window) and its width to the 600 maximum.
+  Cells now wrap at their share of the width, and Markdown scrolls both
+  ways. Test `prv_73_a_wide_markdown_table_stays_inside_the_pane`.

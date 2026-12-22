@@ -370,6 +370,29 @@ fn prv_70_74_the_preview_pane_follows_the_selection() {
 }
 
 #[test]
+fn prv_73_a_wide_markdown_table_stays_inside_the_pane() {
+    // Jenny's code review: tables whose cells are paragraphs pushed the
+    // pane thousands of points to the right, out of the window.
+    let long = "una palabra más ".repeat(200);
+    let md = format!("# Revisión\n\n| Qué | Resultado | Detalles |\n| --- | --- | --- |\n| a | **bien** | {long} |\n\n{long}\n");
+    let files = [("revision.md", md.into_bytes())];
+    let mut w = window("panel-tabla-ancha", 2, "", &files);
+    w.key(Key::F11);
+    w.select(&["revision.md"]);
+    w.until("the pane's blocks", |a| a.ui_media.pane.as_ref().is_some_and(|p| p.blocks.is_some()));
+    w.h.step();
+    w.h.step();
+    let screen = w.h.ctx.content_rect();
+    // The title of the pane, and the table's header, on screen.
+    for label in ["revision.md", "Detalles"] {
+        let r = w.h.get_all_by_label(label).map(|n| n.rect()).fold(egui::Rect::NOTHING, |a, b| a.union(b));
+        assert!(r.right() <= screen.right() + 1.0 && r.left() >= screen.left(), "{label}: {r:?} in {screen:?}");
+    }
+    // Its width as it was: the table did not stretch it.
+    assert_eq!(w.app().settings.get("view/previewPaneWidth"), Some("340"));
+}
+
+#[test]
 fn prv_32_37_an_archive_shows_its_tree_and_a_member_opens() {
     let files = [(
         "paquete.zip",

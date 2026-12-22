@@ -706,7 +706,10 @@ impl App {
                 });
             }
             Some(Kind::Markdown) if p.blocks.is_some() => {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                // Both ways: a table or a code line wider than the room
+                // scrolls instead of widening what holds it (in the pane,
+                // the whole window: PRV-73).
+                egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
                     if let Some(dy) = scroll {
                         ui.scroll_with_delta(vec2(0.0, dy));
                     }
@@ -1119,14 +1122,18 @@ impl App {
                 ui.painter().vline(r.left() + 2.0, r.y_range(), Stroke::new(3.0, c(t.accent)));
             }
             Block::Table { head, rows } => {
+                // Each cell wraps at its share of the room, never under
+                // 120 px: a long cell makes a tall row, not a wide table.
+                let columns = head.len().max(rows.iter().map(Vec::len).max().unwrap_or(0)).max(1);
+                let cell_w = ((width - 16.0 * (columns - 1) as f32) / columns as f32).max(120.0);
                 egui::Grid::new(ui.next_auto_id()).striped(true).spacing(vec2(16.0, 6.0)).show(ui, |ui| {
                     for cell in head {
-                        self.md_label(ui, cell, self.ui_text(), true, f32::INFINITY, c(t.accent));
+                        self.md_label(ui, cell, self.ui_text(), true, cell_w, c(t.accent));
                     }
                     ui.end_row();
                     for row in rows {
                         for cell in row {
-                            self.md_label(ui, cell, self.ui_text(), false, f32::INFINITY, c(t.fg));
+                            self.md_label(ui, cell, self.ui_text(), false, cell_w, c(t.fg));
                         }
                         ui.end_row();
                     }
