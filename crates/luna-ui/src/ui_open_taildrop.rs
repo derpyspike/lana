@@ -264,8 +264,10 @@ pub(super) struct Inbox {
 
 impl Inbox {
     /// `argv`: `tailscale::receive` of `folder` (the tests give a program
-    /// of their own).
-    pub(super) fn start(argv: Vec<std::ffi::OsString>, folder: PathBuf, ctx: egui::Context) -> Inbox {
+    /// of their own). With `notify` (the texts for one file and for
+    /// several, `%1` in them), what came is also told by the desktop: the
+    /// window is often out of sight, and its status bar easy to miss.
+    pub(super) fn start(argv: Vec<std::ffi::OsString>, folder: PathBuf, ctx: egui::Context, notify: Option<(String, String)>) -> Inbox {
         let control = Arc::new(luna_core::jobs::Control::default());
         let (tx, rx) = channel();
         let stop = control.clone();
@@ -295,6 +297,13 @@ impl Inbox {
                             continue;
                         }
                         last_failure = None;
+                        if let Some((one, many)) = &notify {
+                            let body = match names.as_slice() {
+                                [name] => fill(one, &[name]),
+                                _ => fill(many, &[&names.len().to_string()]),
+                            };
+                            luna_platform::notify::send("Taildrop", &body);
+                        }
                         Heard::Got(names)
                     }
                     Ok(out) => Heard::Failed(tailscale::reason(&out.stderr_text())),
@@ -347,7 +356,11 @@ impl App {
             if wanted && self.fake_bin.is_none() && self.ui_open_tailscale() {
                 if let Some(folder) = tailscale::inbox() {
                     let argv = tailscale::receive(&folder);
-                    self.ui_open.inbox = Some(Inbox::start(argv, folder, ctx.clone()));
+                    let notify = (
+                        self.t("«%1» está en Descargas/Taildrop.").to_string(),
+                        self.t("%1 archivos están en Descargas/Taildrop.").to_string(),
+                    );
+                    self.ui_open.inbox = Some(Inbox::start(argv, folder, ctx.clone(), Some(notify)));
                 }
             }
         }
@@ -392,7 +405,7 @@ mod inbox_tests {
         std::fs::write(folder.join("viejo.txt"), "").unwrap();
         let mut argv = tailscale::receive(&folder);
         argv[0] = program.into_os_string();
-        let inbox = Inbox::start(argv, folder.clone(), egui::Context::default());
+        let inbox = Inbox::start(argv, folder.clone(), egui::Context::default(), None);
         let heard = inbox.rx.recv_timeout(Duration::from_secs(10)).unwrap();
         assert_eq!(heard, Heard::Got(vec!["foto.jpg".to_string()]));
         // The second one waits; the window going stops it, at once.

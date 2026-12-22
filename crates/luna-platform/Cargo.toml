@@ -45,6 +45,8 @@ zbus = { version = "5.19", default-features = false, features = ["tokio", "block
 [features]
 # CHO: `luna-rs --chooser` and the setting that turns it on (Linux only).
 chooser = ["dep:zbus"]
+# The desktop's notifications (notify.rs), on the same zbus.
+notify = ["dep:zbus"]
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The tests talk to their own service over a socket pair, never the bus.

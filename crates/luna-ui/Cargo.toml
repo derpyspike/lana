@@ -32,10 +32,12 @@ alacritty_terminal = { version = "0.26", default-features = false }
 [features]
 # CLP-01: the 30 seconds of a song in the preview, and its setting. Without
 # it there is no player (and no sound library is needed to build).
-default = ["sound", "chooser"]
+default = ["sound", "chooser", "notify"]
 sound = ["luna-media/sound"]
 # CHO: the system's file chooser (`luna-rs --chooser`) and its setting.
 chooser = ["luna-platform/chooser"]
+# The desktop's notifications, for what comes by Taildrop (Linux).
+notify = ["luna-platform/notify"]
 
 [dev-dependencies]
 # Drives the window in the tests, with no screen.

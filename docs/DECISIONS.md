@@ -313,3 +313,9 @@ looked over and corrected.
   emptying the inbox for ever. A failure (no operator, Tailscale down) is
   told once in the status bar and tried again each minute; no Tailscale,
   no receiving.
+- **Desktop notifications**: what comes by Taildrop is also told by the
+  desktop (org.freedesktop.Notifications), since Lana's window is often on
+  another workspace and the status bar's note is cleared by going into a
+  folder (Jenny missed it the first time). Over the zbus the file chooser
+  already brings, behind a `notify` feature on by default; elsewhere than
+  Linux, or with no notification service, only the status bar tells.
