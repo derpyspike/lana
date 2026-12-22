@@ -14,6 +14,7 @@
 //!   thread that is not the window's (FALLO-37): [`inspect`] is one call.
 
 use crate::git::{parse_lines, Line, Repo, QUERY_TIMEOUT};
+use crate::gitweb::{web_remotes, WebRemote};
 use crate::i18n::{tr, Lang};
 use crate::i18n_tools::fill;
 use crate::proc::{self, Cmd};
@@ -121,15 +122,19 @@ pub struct RepoInfo {
     pub lazygit: bool,
     /// A merge is waiting to be committed (FALLO-33).
     pub merging: bool,
+    /// GIT-21: the remotes that have a web page.
+    pub webs: Vec<WebRemote>,
 }
 
 /// The questions that fill a [`RepoInfo`], in the order of its fields.
-pub fn info_cmds(repo: &Repo) -> [Cmd; 4] {
+pub fn info_cmds(repo: &Repo) -> [Cmd; 6] {
     [
         menu_cmd(repo, ["remote"]),
         menu_cmd(repo, ["branch", "--show-current"]),
         menu_cmd(repo, ["branch", "--format=%(refname:short)"]),
         menu_cmd(repo, ["stash", "list", "-n", "1"]),
+        menu_cmd(repo, ["remote", "-v"]),
+        menu_cmd(repo, ["for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes"]),
     ]
 }
 
@@ -147,7 +152,7 @@ pub fn query(cmd: &Cmd) -> proc::Output {
 }
 
 /// Everything the menu needs, asked at once. **Never from the window's
-/// thread** (FALLO-37): it is up to six questions of three seconds each.
+/// thread** (FALLO-37): it is up to eight questions of three seconds each.
 pub fn inspect(repo: &Repo, selection: &[String]) -> (Flags, RepoInfo) {
     let flags = if selection.is_empty() {
         Flags::default()
@@ -156,7 +161,7 @@ pub fn inspect(repo: &Repo, selection: &[String]) -> (Flags, RepoInfo) {
         let ignored = query(&check_ignore_cmd(repo, selection)).code == Some(0);
         flags_of(&parse_lines(&status.stdout).1, ignored)
     };
-    let [remotes, branch, branches, stash] = info_cmds(repo).map(|c| query(&c).stdout_text());
+    let [remotes, branch, branches, stash, addresses, refs] = info_cmds(repo).map(|c| query(&c).stdout_text());
     let info = RepoInfo {
         remotes: lines_of(&remotes),
         branch: branch.trim().to_string(),
@@ -164,6 +169,7 @@ pub fn inspect(repo: &Repo, selection: &[String]) -> (Flags, RepoInfo) {
         has_stash: !stash.trim().is_empty(),
         lazygit: proc::find_program("lazygit").is_some(),
         merging: is_merging(&repo.root),
+        webs: web_remotes(&addresses, &refs, branch.trim()),
     };
     (flags, info)
 }
@@ -196,6 +202,9 @@ pub enum Entry {
     Stash,
     StashPop,
     RepoHistory,
+    /// GIT-21: the page of the item, or of the folder shown, on the site of
+    /// a remote; a submenu when there is something to choose.
+    Web,
     Lazygit,
 }
 
@@ -233,6 +242,9 @@ pub fn repo_entries(info: &RepoInfo) -> Vec<Entry> {
         v.push(Entry::StashPop);
     }
     v.extend([Entry::Separator, Entry::RepoHistory]);
+    if !info.webs.is_empty() {
+        v.push(Entry::Web);
+    }
     if info.lazygit {
         v.push(Entry::Lazygit);
     }
@@ -263,6 +275,10 @@ impl Entry {
             Entry::Stash => "Guardar cambios aparte (stash)",
             Entry::StashPop => "Recuperar lo guardado (stash pop)",
             Entry::RepoHistory => "Historial del repositorio…",
+            Entry::Web => match info.webs.as_slice() {
+                [one] => return fill(tr(lang, "Abrir en %1"), &[one.address.site()]),
+                _ => "Abrir en la web",
+            },
             Entry::Lazygit => "Abrir lazygit",
         };
         tr(lang, es).to_string()
@@ -276,7 +292,7 @@ impl Entry {
     pub fn needs_trust(self) -> bool {
         !matches!(
             self,
-            Entry::ViewChanges | Entry::History | Entry::Blame | Entry::RepoHistory | Entry::Ignore | Entry::Separator
+            Entry::ViewChanges | Entry::History | Entry::Blame | Entry::RepoHistory | Entry::Ignore | Entry::Web | Entry::Separator
         )
     }
 }
@@ -1069,11 +1085,14 @@ mod tests {
             has_stash: true,
             lazygit: true,
             merging: false,
+            webs: web_remotes("origin\tgit@github.com:a/b.git (fetch)\n", "", "main"),
         };
         assert_eq!(
             repo_entries(&full),
-            [Commit, Pull, Push, Fetch, Branch, Stash, StashPop, Separator, RepoHistory, Lazygit]
+            [Commit, Pull, Push, Fetch, Branch, Stash, StashPop, Separator, RepoHistory, Web, Lazygit]
         );
+        assert_eq!(Web.label(&full, Lang::Es), "Abrir en GitHub");
+        assert!(!Web.needs_trust());
         assert_eq!(Branch.label(&full, Lang::Es), "Rama: main");
         assert_eq!(Branch.label(&bare, Lang::Es), "Rama");
         assert_eq!(Commit.label(&full, Lang::Es), "Confirmar cambios (commit)…");
@@ -1087,7 +1106,9 @@ mod tests {
             (v(&["stash", "push", "--include-untracked", "-m", "Lana"]), "Cambios guardados aparte".into())
         );
         assert_eq!(done(stash_pop(&r, Lang::Es)), (v(&["stash", "pop"]), "Cambios recuperados".into()));
-        let [remotes, current, branches, stashes] = info_cmds(&r);
+        let [remotes, current, branches, stashes, addresses, refs] = info_cmds(&r);
+        assert_eq!(tail(&addresses), ["remote", "-v"]);
+        assert_eq!(tail(&refs), ["for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes"]);
         assert_eq!(tail(&remotes), ["remote"]);
         assert_eq!(tail(&current), ["branch", "--show-current"]);
         assert_eq!(tail(&branches), ["branch", "--format=%(refname:short)"]);

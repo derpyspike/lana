@@ -16,6 +16,7 @@ pub mod filter;
 pub mod format;
 pub mod git;
 pub mod gitmenu;
+pub mod gitweb;
 pub mod gpg;
 pub mod group;
 pub mod i18n;

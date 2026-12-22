@@ -153,7 +153,7 @@ New things Lana does that Luna never did. In this order (DECISIONS, 2026-12-21).
 - [ ] LocalSend, the real protocol (v2: discovery by multicast, HTTPS with its own certificate), to and from the LocalSend apps; receiving always asks first. And «Compartir esta carpeta»: a read-only web page of the folder (downloads, optional uploads), its address and a QR code, bound to the LAN or tailnet address, a random token, off by default and when Lana closes. Both reviewed for safety before they count as done
 - [ ] Android: a Kotlin/Compose app that calls `luna-core` built for Android (option A, Jenny), as luna-android does for the C++ Luna; `luna-platform` gets an Android flavour for storage. Tried on a real phone
 - [ ] Syncthing: folders it syncs marked (in sync, syncing, conflict) from its REST API, and a «Conflictos» place with the `.sync-conflict` files
-- [ ] «Abrir en Forgejo/GitHub» in the git menu: the file, at its line where there is one, on the remote's web page
+- [x] «Abrir en Forgejo/GitHub» in the git menu (GIT-21, 22): the page of the file, or of the folder, on the site of each remote; a site known only by its ssh is asked for once. With no line: nothing in Lana points at one line of a file yet
 - [ ] Checksums: «Calcular SHA-256» (and others), and a `.sha256`, `.sha256sum` or `.sig` dropped on a file checks it
 - [ ] Disk usage: a folder as a treemap or rings, measured on a thread with the walk that finds duplicates
 

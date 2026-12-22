@@ -1749,6 +1749,8 @@ It appears inside a repository, not in virtual views, trash or administrator. «
 - **GIT-18 [C]** Discard confirmation: title «Descartar cambios», «¿Volver X a la última versión confirmada? Los cambios sin confirmar se pierden.».
 - **GIT-19 [C]** Text window (changes, blame): 900 × 640, monospace, non-modal, «No hay cambios.» if empty. Colours with the theme's ANSI palette: lines `+++`, `---`, `diff `, `commit ` in bold colour 3 (#fbc02d); `+` colour 2 (#4caf50); `-` colour 1 (#e53935); `@@` colour 6 (#26a69a). In parentheses, the fallback. The text is escaped.
 - **GIT-20 [C]** Outside a repository, in the folder menu: «Crear repositorio git aquí» → `init` → «Repositorio git creado» and detection runs again.
+- **GIT-21** *(Lana)* «Abrir en GitHub» (Open on GitHub; or GitLab, Bitbucket, Codeberg, or the host's name), after the repository's history, when a remote has a web page: the page of the item, or of the folder shown in the folder menu, in the browser. For an item: only one, tracked, not just added, and not `.git`. With several remotes it is a submenu «Abrir en la web», one row each, «name (site)». The branch is the current one if that remote has it (`refs/remotes/<remote>/<branch>`, as last fetched or sent), else the remote's own (`HEAD`), else the front page. Layouts: GitHub `/blob|tree/`, GitLab (also a host with a part `gitlab`) `/-/blob|tree/`, Bitbucket `/src/`, any other as Forgejo and Gitea, `/src/branch/`. It asks for no trust: only `remote -v` and `for-each-ref` are run, on the menu's thread. Only `http` and `https` addresses are made, from a checked host and an escaped path; a user or password in the remote's address is left out. Folders, `file://`, `rns://` and other schemes offer nothing.
+- **GIT-22** *(Lana)* A remote of an unknown site that only says its ssh address does not say where its web is: «Dirección web» asks once, starting from `https://<host>`, and keeps the answer in `git/webHosts` by host and ssh port. Only `http://` or `https://`, a host, a port and a folder are taken; anything else is said in red and asked again. The submenu then has «Dirección web de <host>…» to change it.
 
 **Windows:** the same with Git for Windows; without `nice`, create the process with low priority (`BELOW_NORMAL_PRIORITY_CLASS`) and without a window (`CREATE_NO_WINDOW`); convert `\` to `/` in relative paths; watch with `ReadDirectoryChangesW`; exclude UNC paths instead of `/run/user/`; lazygit in Windows Terminal (`wt -d <carpeta> lazygit`).
 
@@ -2415,6 +2417,7 @@ Portability: `[C]` common · `[L]` Linux/freedesktop · `[O]` Omarchy/Hyprland o
 | `toolbar/layout` | list | `menu, \|, back, forward, up, \|, path, \|, search` | SET-06 | Order of the header |
 | `toolbar/logoFirst` | boolean | — | always written as `true` | Migration marker, SET-09 |
 | `toolbar/forward`, `toolbar/up`, `toolbar/search` | boolean | true | | Only for migration, SET-08; still written |
+| `git/webHosts` | list | empty | `host[:ssh port]=address` | *(Lana)* GIT-22: where the web of a site known only by its ssh is |
 | `terminal/command` | text | `xdg-terminal-exec` | command | Separate terminal (Shift+F4) |
 | `terminal/height` | integer | 200 | px; when used ≥ 80 and ≤ height − 120 | Built-in terminal |
 | `terminal/clickInserts` | boolean | true | | A click on a file types its name |

@@ -397,7 +397,10 @@ fn prv_80_83_a_pdf_page_after_page_with_its_strip_and_ctrl_f() {
     assert_eq!(w.preview().unwrap().facts, "Página 1 de 6  ·  RePág/AvPág para pasar");
     // PRV-82: the pages in sight were asked for (and could not be drawn
     // here); one that arrives is shown.
-    assert!(doc(&w).failed.contains(&(1, false)), "{:?}", doc(&w).failed);
+    w.until("the answer for page 1", |a| {
+        let d = a.ui_media.preview.as_ref().and_then(|p| p.doc.as_ref());
+        d.is_some_and(|d| d.failed.contains(&(1, false)))
+    });
     let white = luna_media::Image {
         width: 2,
         height: 2,

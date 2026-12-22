@@ -52,4 +52,16 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("Reducir tamaño (copia)", "Reduce Size (copy)"),
     ("Repítela:", "Repeat it:"),
     ("Restaurar esta versión…", "Restore this version…"),
+    ("Abrir en %1", "Open on %1"),
+    ("Abrir en la web", "Open on the Web"),
+    ("Dirección web de %1…", "Web address of %1…"),
+    ("Dirección web", "Web address"),
+    (
+        "¿Dónde está la web de «%1»? El repositorio solo dice su dirección de ssh.",
+        "Where is the web page of “%1”? The repository only says its ssh address.",
+    ),
+    (
+        "Escribe una dirección que empiece por http:// o https://.",
+        "Type an address that starts with http:// or https://.",
+    ),
 ];

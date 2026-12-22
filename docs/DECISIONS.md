@@ -366,3 +366,10 @@ looked over and corrected.
   carry accessible names («Página N»): the window test clicks them through
   that, because in the tests the preview is drawn inside the main window,
   under its places.
+- **The web of a site is asked for, not guessed** (GIT-22). An ssh address
+  says neither the port nor whether the web is http or https: Marshtomp's
+  ssh is on 2222 and its Forgejo on http, port 3000. Trying ports would be
+  knocking on a server because a repository named it. GitHub, GitLab.com,
+  Codeberg and Bitbucket are known; the others are asked for once.
+- **The branch of the page is one the remote has** (GIT-21): a branch never
+  sent would give a page that does not exist, so then it is the remote's own.

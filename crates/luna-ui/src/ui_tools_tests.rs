@@ -266,6 +266,66 @@ fn git_an_action_that_needs_trust_asks_first() {
 }
 
 #[test]
+fn git_21_22_the_page_of_a_file_on_the_site_of_each_remote() {
+    let (mut w, repo) = window_in_repo("git-web");
+    git(&repo, &["remote", "add", "origin", "git@github.com:ana/luna.git"]);
+    git(&repo, &["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    w.until_git();
+    let web = |w: &mut Window, selection: &[&str]| {
+        let selection: Vec<String> = selection.iter().map(|s| s.to_string()).collect();
+        w.app_mut().ui_tools.git.menu = None;
+        let (ctx, git) = (w.h.ctx.clone(), w.app().git_repo().unwrap());
+        w.app_mut().git_menu_info(&ctx, &git, selection.clone());
+        w.until_tools_end();
+        w.app_mut().git_menu_info(&ctx, &git, selection).expect("git's answer").1.webs
+    };
+    let item = || ("a.txt".to_string(), false);
+    // A known site: its page at once, and in a repository nobody trusts.
+    let found = web(&mut w, &["a.txt"]);
+    assert_eq!(found.len(), 1);
+    let open = |remote: &luna_core::gitweb::WebRemote, ask| {
+        Act::Git(GitAct::Web {
+            remote: remote.clone(),
+            item: item(),
+            ask,
+        })
+    };
+    w.act(open(&found[0], false));
+    let page = "https://github.com/ana/luna/blob/main/a.txt";
+    assert_eq!(w.app().ui_tools.git.web_opened, [page]);
+    assert!(w.app().ui_tools.git.ask_trust.is_none());
+    // One's own, which only says its ssh: asked, and a wrong answer again.
+    git(&repo, &["remote", "add", "casa", "ssh://git@forja.lan:2222/ana/luna.git"]);
+    git(&repo, &["update-ref", "refs/remotes/casa/main", "HEAD"]);
+    let found = web(&mut w, &["a.txt"]);
+    let casa = found.iter().find(|r| r.name == "casa").unwrap().clone();
+    w.act(open(&casa, false));
+    assert_eq!(w.app().ui_tools.git.web.as_ref().unwrap().typed, "https://forja.lan");
+    w.app_mut().ui_tools.git.web.as_mut().unwrap().typed = "javascript:alert(1)".into();
+    w.press(Role::Button, "Abrir");
+    assert!(w.app().ui_tools.git.web.as_ref().unwrap().wrong);
+    w.app_mut().ui_tools.git.web.as_mut().unwrap().typed = "http://forja.lan:3000/".into();
+    w.press(Role::Button, "Abrir");
+    let own = "http://forja.lan:3000/ana/luna/src/branch/main/a.txt";
+    assert_eq!(w.app().ui_tools.git.web_opened, [page, own]);
+    // Remembered in the settings file, and not asked again.
+    let file = w.app().settings_file.clone().unwrap();
+    assert_eq!(
+        luna_core::settings::Ini::load(&file).list("git/webHosts"),
+        ["forja.lan:2222=http://forja.lan:3000"]
+    );
+    w.act(open(&casa, false));
+    assert!(w.app().ui_tools.git.web.is_none());
+    assert_eq!(w.app().ui_tools.git.web_opened.len(), 3);
+    // It can be typed again, from what it was; Cancel leaves it.
+    w.act(open(&casa, true));
+    assert_eq!(w.app().ui_tools.git.web.as_ref().unwrap().typed, "http://forja.lan:3000");
+    w.press(Role::Button, "Cancelar");
+    assert!(w.app().ui_tools.git.web.is_none());
+    assert_eq!(w.app().ui_tools.git.web_opened.len(), 3);
+}
+
+#[test]
 fn git_16_the_commit_dialog_commits_what_is_ticked() {
     let (mut w, repo) = window_in_repo("git-commit");
     std::fs::write(w.dir.parent().unwrap().join("git-confiados"), format!("{}\n", repo.display())).unwrap();

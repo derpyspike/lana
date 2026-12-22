@@ -11,7 +11,11 @@
 use super::*;
 use luna_core::git::{self, Repo};
 use luna_core::gitmenu::{self, Entry as GitEntry};
+use luna_core::gitweb::{self, WebRemote};
 use std::sync::atomic::{AtomicBool, Ordering};
+
+/// GIT-22: the web addresses typed, one «site=address» each.
+const WEB_HOSTS: &str = "git/webHosts";
 
 /// What the git part of the window asks for at the end of the frame.
 #[derive(Clone)]
@@ -32,6 +36,22 @@ pub(crate) enum GitAct {
         row: gitmenu::LogRow,
         path: String,
     },
+    /// GIT-21: the page of a path (and whether it is a folder); `ask`: the
+    /// site's web address is to be typed again (GIT-22).
+    Web {
+        remote: WebRemote,
+        item: (String, bool),
+        ask: bool,
+    },
+}
+
+/// GIT-22: the question of where a site's web is.
+pub(crate) struct WebAsk {
+    pub(crate) remote: WebRemote,
+    pub(crate) item: (String, bool),
+    pub(crate) typed: String,
+    pub(crate) wrong: bool,
+    pub(crate) focus: bool,
 }
 
 impl GitAct {
@@ -40,7 +60,7 @@ impl GitAct {
         match self {
             GitAct::Entry { entry, .. } => entry.needs_trust(),
             GitAct::Switch(_) | GitAct::NewBranch | GitAct::Restore { .. } => true,
-            GitAct::Init => false,
+            GitAct::Init | GitAct::Web { .. } => false,
         }
     }
 }
@@ -140,6 +160,9 @@ pub(crate) struct GitState {
     pub(crate) discard: Option<GitAct>,
     pub(crate) new_branch: Option<(String, bool)>,
     pub(crate) next_text: u64,
+    pub(crate) web: Option<WebAsk>,
+    /// In the tests: the pages that would have been opened.
+    pub(crate) web_opened: Vec<String>,
 }
 
 impl App {
@@ -148,7 +171,7 @@ impl App {
         self.ui_tools.git.watched.iter().find(|w| w.folder == self.path)
     }
 
-    fn git_repo(&self) -> Option<Repo> {
+    pub(crate) fn git_repo(&self) -> Option<Repo> {
         self.git_here().and_then(|w| w.repo.clone())
     }
 
@@ -318,7 +341,7 @@ impl App {
 
     /// FALLO-37: what the menu needs is asked on a thread; until it comes
     /// the submenu says «Cargando…».
-    fn git_menu_info(&mut self, ctx: &egui::Context, repo: &Repo, selection: Vec<String>) -> Option<(gitmenu::Flags, gitmenu::RepoInfo)> {
+    pub(crate) fn git_menu_info(&mut self, ctx: &egui::Context, repo: &Repo, selection: Vec<String>) -> Option<(gitmenu::Flags, gitmenu::RepoInfo)> {
         let key = (repo.root.clone(), selection.clone());
         match &self.ui_tools.git.menu {
             Some((k, info)) if *k == key => return info.clone(),
@@ -338,7 +361,7 @@ impl App {
                 let ignored = query(&gitmenu::check_ignore_cmd(&repo, &selection)).code == Some(0);
                 gitmenu::flags_of(&git::parse_lines(&status.stdout).1, ignored)
             };
-            let [remotes, branch, branches, stash] = gitmenu::info_cmds(&repo).map(|c| query(&c).stdout_text());
+            let [remotes, branch, branches, stash, addresses, refs] = gitmenu::info_cmds(&repo).map(|c| query(&c).stdout_text());
             let lines = |t: &str| t.lines().map(str::trim).filter(|l| !l.is_empty()).map(String::from).collect::<Vec<_>>();
             let info = gitmenu::RepoInfo {
                 remotes: lines(&remotes),
@@ -347,6 +370,7 @@ impl App {
                 has_stash: !stash.trim().is_empty(),
                 lazygit: runner.test.is_none() && run::find_program("lazygit").is_some(),
                 merging: gitmenu::is_merging(&repo.root),
+                webs: gitweb::web_remotes(&addresses, &refs, branch.trim()),
             };
             Done::Git(GitDone::Menu { key, flags, info })
         });
@@ -373,6 +397,11 @@ impl App {
             Some((flags, info)) => {
                 let mut entries = gitmenu::selection_entries(flags, one_file);
                 entries.extend(gitmenu::repo_entries(&info));
+                // GIT-21: one item, and one its site can have.
+                let inside = |p: &str| p == ".git" || p.starts_with(".git/");
+                if items.len() != 1 || !flags.tracked() || flags.added || inside(&items[0].0) {
+                    entries.retain(|e| *e != GitEntry::Web);
+                }
                 app.git_entries(ui, &entries, &info, &items, one_file, flags.added);
             }
         });
@@ -419,6 +448,14 @@ impl App {
                         }
                     });
                 }
+                GitEntry::Web => {
+                    let item = match (items, self.git_repo()) {
+                        ([one], _) => one.clone(),
+                        (_, Some(repo)) => (gitmenu::relative(&repo.root, &self.path).unwrap_or_default(), true),
+                        _ => continue,
+                    };
+                    self.git_web_rows(ui, &entry.label(info, self.lang), &info.webs, &item);
+                }
                 _ => {
                     if self.menu_row(ui, "", &entry.label(info, self.lang), "", true) {
                         push(
@@ -433,6 +470,118 @@ impl App {
                     }
                 }
             }
+        }
+    }
+
+    /// GIT-21: a row for the only remote of a known site; else a submenu
+    /// with each remote and, under a line, the addresses that were typed.
+    fn git_web_rows(&mut self, ui: &mut egui::Ui, label: &str, webs: &[WebRemote], item: &(String, bool)) {
+        let push = |app: &mut App, remote: &WebRemote, ask: bool| {
+            let act = GitAct::Web {
+                remote: remote.clone(),
+                item: item.clone(),
+                ask,
+            };
+            app.acts.push(super::super::Act::UiTools(Act::Git(act)));
+        };
+        let kept = self.settings.list(WEB_HOSTS);
+        let mut typed: Vec<&WebRemote> = webs
+            .iter()
+            .filter(|w| w.address.must_ask() && gitweb::remembered(&kept, &w.address.key).is_some())
+            .collect();
+        typed.dedup_by(|a, b| a.address.key == b.address.key);
+        if let ([one], true) = (webs, typed.is_empty()) {
+            if self.menu_row(ui, "", label, "", true) {
+                push(self, one, false);
+            }
+            return;
+        }
+        self.tools_submenu(ui, label, |app, ui| {
+            for w in webs {
+                if app.menu_row(ui, "", &format!("{} ({})", w.name, w.address.site()), "", true) {
+                    push(app, w, false);
+                }
+            }
+            if !typed.is_empty() {
+                app.menu_line(ui);
+            }
+            for w in typed {
+                let change = fill(app.t("Dirección web de %1…"), &[w.address.site()]);
+                if app.menu_row(ui, "", &change, "", true) {
+                    push(app, w, true);
+                }
+            }
+        });
+    }
+
+    /// GIT-21, GIT-22: the page in the browser, or first the question.
+    fn git_web(&mut self, remote: WebRemote, item: (String, bool), ask: bool) {
+        let kept = self.settings.list(WEB_HOSTS);
+        match remote.url(&item.0, item.1, &kept) {
+            Some(url) if !ask => {
+                if self.runner().test.is_some() {
+                    self.ui_tools.git.web_opened.push(url);
+                } else if let Err(e) = luna_platform::open_uri(&url) {
+                    self.note = Some(format!("{}: {e}", self.t("No se pudo abrir")));
+                }
+            }
+            _ => {
+                let typed = gitweb::remembered(&kept, &remote.address.key).map_or_else(|| remote.address.suggestion(), String::from);
+                self.ui_tools.git.web = Some(WebAsk {
+                    remote,
+                    item,
+                    typed,
+                    wrong: false,
+                    focus: true,
+                });
+            }
+        }
+    }
+
+    /// GIT-22: asked once for each site, then the page opens.
+    fn web_dialog(&mut self, ctx: &egui::Context) {
+        let Some(mut ask) = self.ui_tools.git.web.take() else { return };
+        let mut answer = App::dialog_keys(ctx, true);
+        egui::Modal::new(egui::Id::unique("web de git")).frame(self.dialog_frame()).show(ctx, |ui| {
+            self.dialog_style(ui);
+            ui.set_width(460.0);
+            self.heading(ui, self.t("Dirección web"));
+            let question = self.t("¿Dónde está la web de «%1»? El repositorio solo dice su dirección de ssh.");
+            ui.label(fill(question, &[ask.remote.address.site()]));
+            if App::field(ui, &mut ask.typed, "web", false, &mut ask.focus).changed() {
+                ask.wrong = false;
+            }
+            if ask.wrong {
+                let why = self.t("Escribe una dirección que empiece por http:// o https://.");
+                ui.label(egui::RichText::new(why).color(c(self.theme.red)));
+            }
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                if ui.button(self.t("Abrir")).clicked() {
+                    answer = Some(true);
+                }
+                if ui.button(self.t("Cancelar")).clicked() {
+                    answer = Some(false);
+                }
+            });
+        });
+        match answer {
+            Some(true) => match gitweb::clean_base(&ask.typed) {
+                Some(web) => {
+                    let mut kept = self.settings.list(WEB_HOSTS);
+                    gitweb::remember(&mut kept, &ask.remote.address.key, &web);
+                    self.settings.set_list(WEB_HOSTS, &kept);
+                    self.save_settings();
+                    self.git_web(ask.remote, ask.item, false);
+                }
+                None => {
+                    ask.wrong = true;
+                    ask.focus = true;
+                    self.ui_tools.git.web = Some(ask);
+                }
+            },
+            Some(false) => {}
+            None => self.ui_tools.git.web = Some(ask),
         }
     }
 
@@ -460,6 +609,7 @@ impl App {
         let root = repo.root.clone();
         match act {
             GitAct::Init => {}
+            GitAct::Web { remote, item, ask } => self.git_web(remote, item, ask),
             GitAct::Switch(branch) => self.git_run(ctx, gitmenu::switch(&repo, &branch, lang), root),
             GitAct::NewBranch => self.ui_tools.git.new_branch = Some((String::new(), true)),
             GitAct::Restore { row, path } => {
@@ -536,7 +686,7 @@ impl App {
                             }
                         }
                     }
-                    GitEntry::Branch | GitEntry::Separator => {}
+                    GitEntry::Branch | GitEntry::Web | GitEntry::Separator => {}
                 }
             }
         }
@@ -754,6 +904,7 @@ impl App {
         self.trust_dialog(ctx);
         self.discard_dialog(ctx);
         self.branch_dialog(ctx);
+        self.web_dialog(ctx);
     }
 
     /// A question with «Sí» and «No»; «No» is what Intro and Esc say.
