@@ -8,7 +8,7 @@
 //! ```
 
 use luna_core::i18n::Lang;
-use luna_media::{archive, av, clip, pdf, thumb, Cancel};
+use luna_media::{archive, av, clip, pdf, pdfdoc, thumb, Cancel};
 use std::path::{Path, PathBuf};
 
 struct TempDir(PathBuf);
@@ -41,6 +41,39 @@ fn pdf_bytes(pages: usize) -> Vec<u8> {
     ];
     for _ in 0..pages {
         objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] >>".to_string());
+    }
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (i, o) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let xref = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1).as_bytes());
+    for o in offsets {
+        out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+    out
+}
+
+/// A PDF whose page N (from 1) says «Página N de Lana», in Helvetica; the
+/// second page lies on its side.
+fn pdf_with_text(pages: usize) -> Vec<u8> {
+    let kids: String = (0..pages).map(|i| format!("{} 0 R ", 4 + 2 * i)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        format!("<< /Type /Pages /Kids [{kids}] /Count {pages} >>"),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+    ];
+    for i in 0..pages {
+        let turned = if i == 1 { " /Rotate 90" } else { "" };
+        objects.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200]{turned} /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>",
+            5 + 2 * i
+        ));
+        let text = format!("BT /F1 18 Tf 20 100 Td (Pagina {} de Lana) Tj ET", i + 1);
+        objects.push(format!("<< /Length {} >>\nstream\n{text}\nendstream", text.len()));
     }
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
@@ -126,6 +159,31 @@ fn thb_19_and_prv_19_with_poppler() {
     assert_eq!((made.width, made.height), (256, 128));
     assert!(matches!(thumb::thumbnail(&bad, "application/pdf", &cache, &cancel), Err(thumb::Why::Failed(_))));
     assert_eq!(thumb::thumbnail(&bad, "application/pdf", &cache, &cancel), Err(thumb::Why::FailedBefore));
+}
+
+#[test]
+#[ignore = "needs pdfinfo, pdftoppm and pdftotext"]
+fn prv_80_to_83_a_whole_document_with_poppler() {
+    let dir = TempDir::new("pdfdoc");
+    let file = dir.join("tres.pdf");
+    std::fs::write(&file, pdf_with_text(3)).unwrap();
+    let cancel = Cancel::new();
+    // Every page's size, the second one on its side.
+    let sizes = pdfdoc::sizes(&file, &cancel).unwrap();
+    assert_eq!(sizes, [(300.0, 200.0), (200.0, 300.0), (300.0, 200.0)]);
+    // One page drawn as wide as asked.
+    let page = pdfdoc::render_at(&file, 3, 300.0, 600, &cancel).unwrap();
+    assert_eq!((page.width, page.height), (600, 400));
+    // Its words, and where they are.
+    let words = pdfdoc::words(&file, &cancel).unwrap();
+    assert_eq!(words.len(), 3);
+    let texts: Vec<&str> = words[2].words.iter().map(|w| w.text.as_str()).collect();
+    assert_eq!(texts, ["Pagina", "3", "de", "Lana"]);
+    let hits = pdfdoc::find(&words, "de lana");
+    assert_eq!(hits.iter().map(|h| h.page).collect::<Vec<_>>(), [1, 2, 3]);
+    // On page 1 the words sit 100 points up a 200-point page: near the middle.
+    let [x0, y0, x1, y1] = hits[0].boxes[0];
+    assert!(x0 > 20.0 && x1 < 300.0 && y0 > 70.0 && y1 < 110.0, "{:?}", hits[0].boxes);
 }
 
 #[test]

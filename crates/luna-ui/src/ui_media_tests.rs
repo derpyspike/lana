@@ -377,6 +377,95 @@ fn prv_62_66_a_photo_zooms_moves_and_turns() {
     assert_eq!(w.preview().unwrap().view, zoom::View::default());
 }
 
+fn doc(w: &Window) -> &pdfview::Doc {
+    w.preview().and_then(|p| p.doc.as_ref()).expect("the document")
+}
+
+#[test]
+fn prv_80_83_a_pdf_page_after_page_with_its_strip_and_ctrl_f() {
+    let mut w = window("vista-previa-pdf", 2, "", &[("doc.pdf", b"%PDF-1.4 falso\n".to_vec())]);
+    w.select(&["doc.pdf"]);
+    w.key(Key::Space);
+    w.until("the kind", |a| a.ui_media.preview.as_ref().is_some_and(|p| p.kind == Some(Kind::Pdf)));
+    // What poppler would say, given by hand: no program runs in the tests.
+    let ctx = w.h.ctx.clone();
+    let pdf = w.dir.join("doc.pdf");
+    w.app_mut().preview_loaded(&ctx, preview::Loaded::Doc(pdf, vec![(612.0, 792.0); 6]), false);
+    w.h.step();
+    w.h.step();
+    assert_eq!(doc(&w).shown, 1);
+    assert_eq!(w.preview().unwrap().facts, "Página 1 de 6  ·  RePág/AvPág para pasar");
+    // PRV-82: the pages in sight were asked for (and could not be drawn
+    // here); one that arrives is shown.
+    assert!(doc(&w).failed.contains(&(1, false)), "{:?}", doc(&w).failed);
+    let white = luna_media::Image {
+        width: 2,
+        height: 2,
+        rgba: vec![255; 16],
+    };
+    let page = preview::Loaded::DocPage {
+        page: 1,
+        small: false,
+        pixels: 500,
+        image: Some(white),
+    };
+    w.app_mut().preview_loaded(&ctx, page, false);
+    assert!(doc(&w).pages.contains_key(&1));
+    // PRV-81: AvPág goes to the next page, RePág back.
+    w.key(Key::PageDown);
+    w.h.step();
+    assert_eq!(doc(&w).shown, 2);
+    assert_eq!(w.preview().unwrap().facts, "Página 2 de 6  ·  RePág/AvPág para pasar");
+    w.key(Key::PageUp);
+    w.h.step();
+    assert_eq!(doc(&w).shown, 1);
+    // PRV-81: a click on a small page goes to it (through its accessible
+    // name: in the tests the preview is drawn inside the main window, under
+    // its places; the pointer was tried in a real window).
+    w.h.get_by_label("Página 4").click_accesskit();
+    for _ in 0..4 {
+        w.h.step();
+    }
+    assert_eq!(doc(&w).shown, 4);
+    // PRV-83: Ctrl+F opens the bar and asks for the words; given by hand.
+    w.h.key_press_modifiers(egui::Modifiers::COMMAND, Key::F);
+    w.until("the words", |a| {
+        a.ui_media.preview.as_ref().and_then(|p| p.doc.as_ref()).is_some_and(|d| d.words.is_some())
+    });
+    assert!(doc(&w).find.is_some());
+    let words = luna_media::pdfdoc::parse_words(&format!(
+        "<doc>{}</doc>",
+        (1..=6)
+            .map(|n| {
+                let word = if n == 2 || n == 5 { "Lana" } else { "luna" };
+                format!(r#"<page width="612" height="792"><word xMin="72" yMin="400" xMax="140" yMax="420">{word}</word></page>"#)
+            })
+            .collect::<String>()
+    ));
+    w.app_mut().preview_loaded(&ctx, preview::Loaded::DocWords(words), false);
+    w.h.event(egui::Event::Text("lana".into()));
+    for _ in 0..4 {
+        w.h.step();
+    }
+    // Two hits, the first from the page shown on: page 5, gone to.
+    let f = doc(&w).find.as_ref().unwrap();
+    assert_eq!((f.hits.len(), f.at), (2, 1), "{:?}", f.hits);
+    assert_eq!(doc(&w).shown, 5);
+    w.h.get_by_label("2 de 2");
+    // Intro: the next one, round to page 2.
+    w.key(Key::Enter);
+    for _ in 0..3 {
+        w.h.step();
+    }
+    assert_eq!(doc(&w).find.as_ref().unwrap().at, 0);
+    assert_eq!(doc(&w).shown, 2);
+    // Esc closes the bar and the preview stays; then it closes that.
+    w.key(Key::Escape);
+    assert!(doc(&w).find.is_none());
+    w.key(Key::Escape);
+    assert!(w.preview().is_none());
+}
+
 #[test]
 fn prv_60_61_code_and_tasks_in_colour() {
     let files = [

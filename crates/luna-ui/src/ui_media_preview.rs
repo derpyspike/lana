@@ -64,6 +64,8 @@ pub(super) struct Preview {
     pub(super) room: Rect,
     /// PRV-66: the whole file was asked for already.
     pub(super) full_asked: bool,
+    /// PRV-80: the whole document, in the Space window.
+    pub(super) doc: Option<super::pdfview::Doc>,
 }
 
 impl Preview {
@@ -94,6 +96,7 @@ impl Preview {
             fit: 1.0,
             room: Rect::NOTHING,
             full_asked: false,
+            doc: None,
         }
     }
 
@@ -147,6 +150,17 @@ pub(super) enum Loaded {
     },
     /// PRV-20: no pages, and why.
     NoPages(String),
+    /// PRV-80: the size of every page of the PDF shown.
+    Doc(PathBuf, Vec<(f32, f32)>),
+    /// PRV-82: a page drawn (`small`: for the strip), or not.
+    DocPage {
+        page: u32,
+        small: bool,
+        pixels: u32,
+        image: Option<Image>,
+    },
+    /// PRV-83: the words of the document; none when it has none.
+    DocWords(Vec<luna_media::pdfdoc::PageWords>),
     Archive(Listing, Tree),
 }
 
@@ -165,7 +179,7 @@ pub(super) struct Load {
 }
 
 impl Load {
-    fn send(&self, loaded: Loaded) {
+    pub(super) fn send(&self, loaded: Loaded) {
         let (request, pane) = (self.request, self.pane);
         if self.tx.send(Msg::Preview { request, pane, loaded }).is_ok() {
             self.ctx.request_repaint();
@@ -175,12 +189,20 @@ impl Load {
     /// PRV-19, PRV-20: page `page` of `file`.
     fn pages(&self, file: &Path, page: u32) {
         match self.programs.page(file, page, self.area, &self.cancel) {
-            Ok((image, info)) => self.send(Loaded::Pages {
-                pdf: file.to_path_buf(),
-                page,
-                pages: info.pages,
-                image,
-            }),
+            Ok((image, info)) => {
+                self.send(Loaded::Pages {
+                    pdf: file.to_path_buf(),
+                    page,
+                    pages: info.pages,
+                    image,
+                });
+                // PRV-80: then the whole document, in the Space window.
+                if !self.pane && page == 1 {
+                    if let Ok(sizes) = self.programs.pdf_sizes(file, &self.cancel) {
+                        self.send(Loaded::Doc(file.to_path_buf(), sizes));
+                    }
+                }
+            }
             Err(pdf::PdfError::Cancelled) => {}
             Err(pdf::PdfError::Unreadable) => self.send(Loaded::NoPages(pdf::unreadable_text(self.lang).to_string())),
             Err(pdf::PdfError::Missing(program)) => self.send(Loaded::NoPages(tr(self.lang, "Hace falta %1 para ver las páginas").replace("%1", program))),
@@ -392,6 +414,11 @@ impl App {
     pub(super) fn turn_preview_page(&mut self, ctx: &egui::Context, forward: bool) {
         let programs = self.programs();
         let Some(p) = &mut self.ui_media.preview else { return };
+        // PRV-81: in the whole document, to the page before or after.
+        if let Some(d) = &mut p.doc {
+            d.go_to = Some((pdf::turn_page(d.shown, d.sizes.len() as u32, forward), None));
+            return;
+        }
         let (Some(file), true) = (p.pdf.clone(), p.pages > 1) else {
             p.scroll = Some(forward);
             return;
@@ -460,6 +487,18 @@ impl App {
                     p.picture = None;
                 }
                 p.message = why;
+            }
+            Loaded::Doc(file, sizes) => p.doc = Some(super::pdfview::Doc::new(file, sizes)),
+            Loaded::DocPage { page, small, pixels, image } => {
+                let texture = image.map(|i| texture(ctx, format!("pdf-{page}-{small}"), &i));
+                if let Some(d) = &mut p.doc {
+                    d.got(page, small, pixels, texture);
+                }
+            }
+            Loaded::DocWords(words) => {
+                if let Some(d) = &mut p.doc {
+                    d.got_words(words);
+                }
             }
             Loaded::Archive(listing, tree) => {
                 if listing.entries.is_empty() {
@@ -540,6 +579,11 @@ impl App {
 
     /// PRV-08: the keys of the preview, from whichever window has them.
     pub(super) fn preview_keys(&mut self, ctx: &egui::Context) {
+        // PRV-83: Ctrl+F and the Esc of its bar; while it is typed in, the
+        // keys are the box's.
+        if self.ui_media_pdf_keys(ctx) || ctx.text_edit_focused() {
+            return;
+        }
         let pressed = |k: Key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
         if pressed(Key::Space) || pressed(Key::Escape) {
             self.media_act(Act::Close);
@@ -787,6 +831,7 @@ impl App {
                     self.archive_tree(ui, view, scroll);
                 }
             }
+            Some(Kind::Pdf | Kind::Office) if closer && p.doc.is_some() => self.ui_media_pdf(ui, p),
             _ => match p.picture.clone() {
                 Some(tex) if closer && p.whole.is_some() => self.closer_picture(ui, p, &tex, area),
                 Some(tex) => {

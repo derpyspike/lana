@@ -20,6 +20,8 @@ use std::sync::{Condvar, Mutex};
 
 #[path = "ui_media_pane.rs"]
 pub(in crate::app) mod pane;
+#[path = "ui_media_pdf.rs"]
+mod pdfview;
 #[path = "ui_media_preview.rs"]
 mod preview;
 
@@ -190,6 +192,30 @@ impl Programs {
             return Err(luna_media::pdf::PdfError::Missing("pdftoppm"));
         }
         luna_media::pdf::render(path, page, |i| luna_media::pdf::preview_dpi(i, area.0, area.1), cancel)
+    }
+
+    /// PRV-80: the size of every page.
+    fn pdf_sizes(self, path: &Path, cancel: &Cancel) -> Result<Vec<(f32, f32)>, luna_media::pdf::PdfError> {
+        if !self.real {
+            return Err(luna_media::pdf::PdfError::Missing("pdfinfo"));
+        }
+        luna_media::pdfdoc::sizes(path, cancel)
+    }
+
+    /// PRV-82: page `page`, `width` points wide, drawn `pixels` wide.
+    fn pdf_page(self, path: &Path, page: u32, width: f32, pixels: u32, cancel: &Cancel) -> Result<Image, luna_media::pdf::PdfError> {
+        if !self.real {
+            return Err(luna_media::pdf::PdfError::Missing("pdftoppm"));
+        }
+        luna_media::pdfdoc::render_at(path, page, width, pixels, cancel)
+    }
+
+    /// PRV-83: the words and where they are.
+    fn pdf_words(self, path: &Path, cancel: &Cancel) -> Result<Vec<luna_media::pdfdoc::PageWords>, luna_media::pdf::PdfError> {
+        if !self.real {
+            return Err(luna_media::pdf::PdfError::Missing("pdftotext"));
+        }
+        luna_media::pdfdoc::words(path, cancel)
     }
 
     /// PRV-25 to 29.

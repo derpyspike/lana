@@ -111,4 +111,11 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("Elige un archivo para verlo aquí", "Choose a file to see it here"),
     ("Panel de vista previa (F11)", "Preview pane (F11)"),
     ("%1 archivos están en Descargas/Taildrop.", "%1 files are in Downloads/Taildrop."),
+    ("%1 de %2", "%1 of %2"),
+    ("Buscar en el documento", "Find in the document"),
+    ("Leyendo el texto…", "Reading the text…"),
+    ("Este documento no tiene texto", "This document has no text"),
+    ("Anterior", "Previous"),
+    ("Siguiente", "Next"),
+    ("Página %1", "Page %1"),
 ];

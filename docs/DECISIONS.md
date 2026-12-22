@@ -353,3 +353,16 @@ looked over and corrected.
   GPU's largest texture: a 50 MP photo costs nothing until one zooms in.
   The math (`luna_media::zoom`) is pure and tested on its own; the rig's
   mouse (`raton`) learned `rueda N` for the wheel.
+- **PDFs whole, with poppler's programs (PRV-80 to 84)** Still no poppler
+  library linked in: `pdfinfo` once for all the page sizes, `pdftoppm` for
+  each page as it comes into sight, and `pdftotext -bbox` once for the
+  words when Ctrl+F is first pressed. On Jenny's 118-page datasheet the
+  sizes and all the words (3 MB of XHTML) take under a second (measured:
+  `pdftotext -bbox` 0.88 s). Pages are drawn at the width they are shown,
+  three at a time, the nearest first, and let go when far, so a long
+  document costs a few pages of memory. Hits are painted over the page
+  from the word boxes, in a highlighter's yellow and orange rather than
+  the theme's: the page is always white paper. The strip's small pages
+  carry accessible names («Página N»): the window test clicks them through
+  that, because in the tests the preview is drawn inside the main window,
+  under its places.

@@ -27,6 +27,7 @@ pub mod markdown;
 pub mod meta;
 pub mod office;
 pub mod pdf;
+pub mod pdfdoc;
 pub mod player;
 pub mod preview;
 pub mod run;

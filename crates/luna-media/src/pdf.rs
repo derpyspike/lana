@@ -94,7 +94,7 @@ pub fn render_command(path: &Path, page: u32, dpi: f64) -> Cmd {
         .path(path)
 }
 
-fn failed(e: RunError, program: &'static str) -> PdfError {
+pub(crate) fn failed(e: RunError, program: &'static str) -> PdfError {
     match e {
         RunError::Missing => PdfError::Missing(program),
         RunError::Cancelled => PdfError::Cancelled,
