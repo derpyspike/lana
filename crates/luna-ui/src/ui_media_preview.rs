@@ -55,7 +55,7 @@ pub(super) struct Preview {
 }
 
 impl Preview {
-    fn new(entry: Entry, size: (f32, f32)) -> Preview {
+    pub(super) fn new(entry: Entry, size: (f32, f32)) -> Preview {
         Preview {
             entry,
             mime: String::new(),
@@ -81,7 +81,7 @@ impl Preview {
     }
 
     /// PRV-13: all that belonged to the file before.
-    fn clear(&mut self) {
+    pub(super) fn clear(&mut self) {
         self.cancel.cancel();
         self.cancel = Cancel::new();
         let (entry, size, win) = (self.entry.clone(), self.size, self.win);
@@ -130,20 +130,23 @@ pub(super) enum Loaded {
 }
 
 /// What is needed to answer a request on its thread.
-struct Load {
-    request: u64,
-    tx: Sender<Msg>,
-    ctx: egui::Context,
-    programs: Programs,
-    lang: Lang,
-    cancel: Cancel,
+pub(super) struct Load {
+    pub(super) request: u64,
+    /// For the pane (PRV-70).
+    pub(super) pane: bool,
+    pub(super) tx: Sender<Msg>,
+    pub(super) ctx: egui::Context,
+    pub(super) programs: Programs,
+    pub(super) lang: Lang,
+    pub(super) cancel: Cancel,
     /// PRV-14: the box pictures are decoded for, in pixels.
-    area: (u32, u32),
+    pub(super) area: (u32, u32),
 }
 
 impl Load {
     fn send(&self, loaded: Loaded) {
-        if self.tx.send(Msg::Preview { request: self.request, loaded }).is_ok() {
+        let (request, pane) = (self.request, self.pane);
+        if self.tx.send(Msg::Preview { request, pane, loaded }).is_ok() {
             self.ctx.request_repaint();
         }
     }
@@ -164,7 +167,7 @@ impl Load {
     }
 
     /// PRV-15 to 41: everything a file shows, in the order it can be shown.
-    fn file(&self, path: &Path, fallback_mime: String, user_cache: Option<PathBuf>, requests: &luna_media::preview::Requests) {
+    pub(super) fn file(&self, path: &Path, fallback_mime: String, user_cache: Option<PathBuf>, requests: &luna_media::preview::Requests) {
         let lang = self.lang;
         // PRV-16: by name and content where the system can tell.
         let mime = match kind::database() {
@@ -346,6 +349,7 @@ impl App {
         p.clear();
         let load = Load {
             request,
+            pane: false,
             tx: self.ui_media.tx.clone(),
             ctx: ctx.clone(),
             programs,
@@ -379,6 +383,7 @@ impl App {
         p.cancel = Cancel::new();
         let load = Load {
             request: self.ui_media.requests.next(),
+            pane: false,
             tx: self.ui_media.tx.clone(),
             ctx: ctx.clone(),
             programs,
@@ -390,10 +395,11 @@ impl App {
     }
 
     /// What the thread of the request in force sent.
-    pub(super) fn preview_loaded(&mut self, ctx: &egui::Context, loaded: Loaded) {
+    pub(super) fn preview_loaded(&mut self, ctx: &egui::Context, loaded: Loaded, pane: bool) {
         let lang = self.lang;
         let iec = self.size_iec;
-        let Some(p) = &mut self.ui_media.preview else { return };
+        let shown = if pane { &mut self.ui_media.pane } else { &mut self.ui_media.preview };
+        let Some(p) = shown else { return };
         match loaded {
             Loaded::Kind(kind, mime) => {
                 p.kind = Some(kind);
@@ -596,7 +602,7 @@ impl App {
     }
 
     /// PRV-06: type, size of a file and date, joined.
-    fn preview_line(&self, p: &Preview) -> String {
+    pub(super) fn preview_line(&self, p: &Preview) -> String {
         let e = &p.entry;
         let mut parts = vec![kind::description(e, self.lang)];
         if let (false, Some(size)) = (e.is_dir, e.size) {
@@ -612,7 +618,7 @@ impl App {
 
     /// PRV-04, PRV-23, PRV-35: the data, centred and dimmed; the values of
     /// a film or a song in bold.
-    fn facts_job(&self, p: &Preview, dim: Color32) -> LayoutJob {
+    pub(super) fn facts_job(&self, p: &Preview, dim: Color32) -> LayoutJob {
         let mut job = LayoutJob::default();
         let plain = self
             .job("", self.ui_text(), dim, PLAIN)
@@ -672,7 +678,7 @@ impl App {
     }
 
     /// What fills the middle (PRV-15 to 41).
-    fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview) {
+    pub(super) fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview) {
         let area = ui.available_size();
         let scroll = p.scroll.take().map(|down| if down { -area.y } else { area.y });
         match p.kind {

@@ -2358,6 +2358,8 @@ impl App {
             self.filter_focus = true;
         } else if pressed(none, Key::F9) {
             self.toggle_sidebar();
+        } else if pressed(none, Key::F11) {
+            self.ui_media_pane_toggle(); // PRV-70
         } else if pressed(none, Key::Escape) {
             if self.dragging.is_some() {
                 self.dragging = None; // what was being dragged stays where it was
@@ -3630,7 +3632,12 @@ impl App {
         let resp = self.tool(ui, button(2), self.view.icon(), 14.0, true, false, &tip);
         egui::Popup::menu(&resp).show(|ui| self.view_menu(ui));
         self.ui_term_button(ui, button(3));
-        let room = Rect::from_min_max(pos2(button(3).right() + 12.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()));
+        // PRV-70: the preview pane.
+        let tip = self.t("Panel de vista previa (F11)");
+        if self.tool(ui, button(4), "info", 14.0, true, self.ui_media_pane_on(), tip).clicked() {
+            self.ui_media_pane_toggle();
+        }
+        let room = Rect::from_min_max(pos2(button(4).right() + 12.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()));
         let color = if self.note.is_some() { self.theme.fg } else { self.theme.fg_dim };
         self.text_in(ui.painter(), room, true, &self.status_text(), self.ui_text(), c(color), PLAIN);
     }
@@ -4635,6 +4642,21 @@ impl App {
                 ui.painter().vline(x, r.y_range(), line);
             }
             side_edge = Some((x, r));
+        }
+        // PRV-70: the preview pane, on the right, inside the sidebar if
+        // that is on the right too.
+        if self.ui_media_pane_on() {
+            let (_, min, max) = ui_media::pane::WIDTH;
+            let shown = egui::Panel::right("panel-vista-previa")
+                .frame(egui::Frame::NONE.fill(c(t.bg)).inner_margin(egui::Margin::symmetric(12, 10)))
+                .resizable(true)
+                .default_size(self.ui_media_pane_width())
+                .size_range(min..=max)
+                .show_separator_line(true)
+                .show(ui, |ui| self.ui_media_pane(ui));
+            if !ui.ctx().input(|i| i.pointer.any_down()) {
+                self.ui_media_pane_resized(shown.response.rect.width());
+            }
         }
         egui::CentralPanel::default()
             .frame(self.ui_look_band(ui_look::Band::Center, egui::Frame::NONE.fill(c(t.bg))))

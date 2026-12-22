@@ -37,6 +37,8 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("view/showItemCounts", Kind::Bool(true)),
     ("view/groupBy", Kind::Int(0, 0, 2)),
     ("view/pathbarText", Kind::Bool(false)),
+    ("view/previewPane", Kind::Bool(false)),
+    ("view/previewPaneWidth", Kind::Int(340, 240, 600)),
     ("look/iconStyle", Kind::Int(0, 0, 2)),
     ("look/iconTheme", Kind::Text("")),
     ("look/uiFont", Kind::Int(0, 0, 2)),

@@ -18,6 +18,8 @@ use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::sync::{Condvar, Mutex};
 
+#[path = "ui_media_pane.rs"]
+pub(in crate::app) mod pane;
 #[path = "ui_media_preview.rs"]
 mod preview;
 
@@ -44,6 +46,11 @@ pub(super) struct State {
     preview: Option<preview::Preview>,
     /// PRV-12: the number of the preview's request in force.
     requests: Arc<luna_media::preview::Requests>,
+    /// PRV-70: the preview pane's item, its requests, and the item the
+    /// selection is on while it settles, since when (PRV-71).
+    pane: Option<preview::Preview>,
+    pane_requests: Arc<luna_media::preview::Requests>,
+    pane_wait: Option<(PathBuf, std::time::Instant)>,
     /// STA-04: the key (`ruta|fecha`) of the selected file, and what was
     /// read of it: `None` while reading, then the summary or nothing.
     brief: Option<(String, Option<Option<String>>)>,
@@ -71,6 +78,9 @@ impl Default for State {
             folders: OnceCell::new(),
             preview: None,
             requests: Arc::default(),
+            pane: None,
+            pane_requests: Arc::default(),
+            pane_wait: None,
             brief: None,
             photos: None,
             player: Box::new(Silent),
@@ -112,6 +122,8 @@ enum Msg {
     },
     Preview {
         request: u64,
+        /// For the pane (PRV-70), not the Space window.
+        pane: bool,
         loaded: preview::Loaded,
     },
     /// PRV-37: a member of `archive` was taken out to `result`.
@@ -879,9 +891,10 @@ impl App {
                         photos.1 = Some(text);
                     }
                 }
-                Msg::Preview { request, loaded } => {
-                    if self.ui_media.requests.is_current(request) {
-                        self.preview_loaded(ctx, loaded);
+                Msg::Preview { request, pane, loaded } => {
+                    let requests = if pane { &self.ui_media.pane_requests } else { &self.ui_media.requests };
+                    if requests.is_current(request) {
+                        self.preview_loaded(ctx, loaded, pane);
                     }
                 }
                 Msg::Extracted { archive, name, result } => self.extracted(ctx, &archive, &name, result),

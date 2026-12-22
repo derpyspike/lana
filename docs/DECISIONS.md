@@ -330,3 +330,9 @@ looked over and corrected.
   colours come from the theme, so code follows it and Noctalia. Limits
   (5,000 lines, 256 KB, a line over 4,000 characters) keep big or
   minified files quick; the rest stays plain.
+- **The preview pane** is a second preview of the same loader, with its
+  own request numbers, so the Space window and the pane never cancel each
+  other. F11 (Dolphin's key for its information panel; free in Lana) and
+  a status-bar button; off by default, as Luna has no pane. It waits
+  150 ms for the selection to settle and plays no songs: walking a folder
+  of photos or music with the arrows must stay quick and quiet.

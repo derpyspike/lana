@@ -107,5 +107,8 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("Recibidos por Taildrop: %1 archivos", "Received by Taildrop: %1 files"),
     ("Taildrop no puede recibir: %1", "Taildrop cannot receive: %1"),
     ("«%1» está en Descargas/Taildrop.", "«%1» is in Downloads/Taildrop."),
+    ("%1 elementos seleccionados", "%1 items selected"),
+    ("Elige un archivo para verlo aquí", "Choose a file to see it here"),
+    ("Panel de vista previa (F11)", "Preview pane (F11)"),
     ("%1 archivos están en Descargas/Taildrop.", "%1 files are in Downloads/Taildrop."),
 ];

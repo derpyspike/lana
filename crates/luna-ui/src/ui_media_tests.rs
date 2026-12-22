@@ -323,6 +323,53 @@ fn prv_60_61_code_and_tasks_in_colour() {
 }
 
 #[test]
+fn prv_70_74_the_preview_pane_follows_the_selection() {
+    let files = [
+        ("a.txt", b"hola\n".to_vec()),
+        ("b.rs", b"fn main() {}\n".to_vec()),
+        ("c.txt", b"adios\n".to_vec()),
+    ];
+    let mut w = window("panel-vista-previa", 2, "", &files);
+    let pane = |a: &App| a.ui_media.pane.as_ref().map(|p| p.entry.display_name());
+    // PRV-70: off until F11, which is kept in the settings.
+    assert!(!w.app().ui_media_pane_on());
+    w.key(Key::F11);
+    assert!(w.app().ui_media_pane_on());
+    assert_eq!(w.app().settings.get("view/previewPane"), Some("true"));
+    // Nothing selected: nothing shown, and a line that says so.
+    w.h.step();
+    w.h.get_by_label("Elige un archivo para verlo aquí");
+    // PRV-71: the item the selection settles on, read on its own request.
+    w.select(&["a.txt"]);
+    w.until("the pane's text", |a| {
+        a.ui_media.pane.as_ref().is_some_and(|p| p.text.as_deref() == Some("hola\n"))
+    });
+    // Code in colour there too (PRV-60).
+    w.select(&["b.rs"]);
+    w.until("the pane's colours", |a| {
+        a.ui_media.pane.as_ref().is_some_and(|p| p.entry.display_name() == "b.rs" && p.code.is_some())
+    });
+    // PRV-72: the Space window and the pane, each with its own item.
+    w.key(Key::Space);
+    w.key(Key::ArrowRight);
+    assert_eq!(w.preview().unwrap().entry.display_name(), "c.txt");
+    w.until("the pane on c.txt", |a| pane(a).as_deref() == Some("c.txt"));
+    w.until("the window's text", |a| {
+        a.ui_media.preview.as_ref().is_some_and(|p| p.text.as_deref() == Some("adios\n"))
+    });
+    w.key(Key::Escape);
+    // Several selected: a count, no preview.
+    w.select(&["a.txt", "c.txt"]);
+    w.h.step();
+    assert_eq!(pane(w.app()), None);
+    w.h.get_by_label("2 elementos seleccionados\n11 B");
+    // F11 again: gone, and off in the settings.
+    w.key(Key::F11);
+    assert!(!w.app().ui_media_pane_on() && w.app().ui_media.pane.is_none());
+    assert_eq!(w.app().settings.get("view/previewPane"), Some("false"));
+}
+
+#[test]
 fn prv_32_37_an_archive_shows_its_tree_and_a_member_opens() {
     let files = [(
         "paquete.zip",
