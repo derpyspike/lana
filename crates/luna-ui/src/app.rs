@@ -486,6 +486,9 @@ pub struct App {
     renaming_drawn: bool,
     shot_hook: bool,
     shot_hook_done: bool,
+    /// The window's title as last sent: sending it asks for another frame,
+    /// so it goes only when it changes (WIN-06).
+    title: String,
     /// PAN-15: the rubber band, from when it begins on the empty part of
     /// the view until the button goes up.
     band: Option<Band>,
@@ -733,6 +736,7 @@ impl App {
             foreign_drag: false,
             dnd: None,
             system_drag: false,
+            title: String::new(),
             let_go: false,
             dnd_over: false,
             landed: None,
@@ -3028,6 +3032,15 @@ impl App {
         (top as i8, bottom as i8)
     }
 
+    /// Gives the window `title`, if it has another: every command to the
+    /// window asks for another frame, and sent in each one it never rests.
+    pub(crate) fn set_title(&mut self, ctx: &egui::Context, title: String) {
+        if self.title != title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.title = title;
+        }
+    }
+
     /// MNU-70: the header's menu, as Luna 1.5.1's `headerMenu`.
     fn header_menu_show(&mut self, ctx: &egui::Context) {
         let Some((at, opened)) = self.header_menu else { return };
@@ -4723,7 +4736,7 @@ impl App {
 
         // WIN-06: «<place> — Luna».
         let place = self.place_name(&self.path.clone());
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(format!("{place} — Lana")));
+        self.set_title(&ctx, format!("{place} — Lana"));
 
         let t = self.theme.clone();
         let line = Stroke::new(1.0, c(t.muted));

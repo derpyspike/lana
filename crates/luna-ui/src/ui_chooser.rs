@@ -269,7 +269,7 @@ impl App {
         }
         self.renaming_drawn = false;
         let title = self.ui_chooser.dialog.as_ref().map(|d| d.title.clone()).unwrap_or_default();
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
+        self.set_title(&ctx, title);
 
         let t = self.theme.clone();
         let line = Stroke::new(1.0, c(t.muted));
