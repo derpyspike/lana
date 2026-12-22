@@ -10,6 +10,7 @@ use luna_media::archive::Column as TreeColumn;
 use luna_media::highlight::Role;
 use luna_media::markdown::Block;
 use luna_media::preview::Kind;
+use luna_media::zoom;
 
 struct Window {
     h: Harness<'static, Option<App>>,
@@ -286,6 +287,94 @@ fn prv_01_08_space_opens_the_preview_arrows_walk_esc_closes() {
     w.key(Key::Enter);
     assert!(w.preview().is_none());
     assert_eq!(w.app().opened, [w.dir.join("a.png")]);
+}
+
+#[test]
+fn prv_62_66_a_photo_zooms_moves_and_turns() {
+    let mut w = window("vista-previa-zoom", 2, "", &[("foto.png", png(3000, 2000))]);
+    w.select(&["foto.png"]);
+    w.key(Key::Space);
+    w.until("the picture", |a| {
+        a.ui_media.preview.as_ref().is_some_and(|p| p.picture.is_some() && p.whole.is_some())
+    });
+    let first = w.preview().unwrap().picture.as_ref().unwrap().resolution();
+    let p = w.preview().unwrap();
+    assert_eq!(p.whole, Some((3000, 2000)));
+    // PRV-62: it opens fitted, smaller than the file.
+    let fit = p.fit;
+    assert!(fit < 1.0 && p.view.scale.is_none(), "{fit}");
+    assert!(first[0] < 3000, "{first:?}");
+    // PRV-63: + is a step closer, − a step back to the fit.
+    w.key(Key::Plus);
+    assert!((w.preview().unwrap().view.scale.unwrap() - fit * zoom::STEP).abs() < 1e-3);
+    assert_eq!(w.preview().unwrap().view.badge(), Some(format!("{:.0} %", fit * zoom::STEP * 100.0)));
+    w.key(Key::Minus);
+    assert_eq!(w.preview().unwrap().view, zoom::View::default());
+    // The wheel over the picture zooms in.
+    let room = w.preview().unwrap().room;
+    w.h.hover_at(room.center());
+    w.h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, 60.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
+    });
+    for _ in 0..30 {
+        w.h.step();
+    }
+    assert!(w.preview().unwrap().view.scale.is_some_and(|s| s > fit), "{:?}", w.preview().unwrap().view);
+    // 0 fits again; 1 is 100 %, and then the whole file is decoded (as
+    // large as a texture may be in the test).
+    w.key(Key::Num0);
+    assert_eq!(w.preview().unwrap().view, zoom::View::default());
+    w.key(Key::Num1);
+    assert_eq!(w.preview().unwrap().view.scale, Some(1.0));
+    w.until("the larger picture", |a| {
+        a.ui_media
+            .preview
+            .as_ref()
+            .and_then(|p| p.picture.as_ref())
+            .is_some_and(|t| t.resolution()[0] > first[0])
+    });
+    assert!(w.preview().unwrap().full_asked);
+    // PRV-64: at 100 % the picture never leaves a gap at an edge.
+    let p = w.preview().unwrap();
+    let slack = (3000.0 - p.room.width() * w.h.ctx.pixels_per_point()) / 2.0;
+    assert!(p.view.pan.0.abs() <= slack + 0.5, "{:?} {slack}", p.view.pan);
+    // PRV-65: R turns the view right, Shift+R left; the file is untouched.
+    let before = std::fs::read(w.dir.join("foto.png")).unwrap();
+    w.key(Key::R);
+    assert_eq!(w.preview().unwrap().view.turns, 1);
+    w.h.key_press_modifiers(egui::Modifiers::SHIFT, Key::R);
+    w.h.step();
+    w.h.step();
+    assert_eq!(w.preview().unwrap().view.turns, 0);
+    assert_eq!(std::fs::read(w.dir.join("foto.png")).unwrap(), before);
+    // PRV-63: a double click at 100 % goes back to the fit.
+    let at = w.preview().unwrap().room.center();
+    w.h.hover_at(at);
+    w.h.step();
+    // Both clicks in one frame: a step of the harness is a quarter of a
+    // second, longer than a double click may take.
+    for pressed in [true, false, true, false] {
+        w.h.input_mut().events.push(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        });
+    }
+    w.h.step();
+    w.h.step();
+    assert_eq!(w.preview().unwrap().view.scale, None);
+    // The next file starts fitted.
+    w.key(Key::Num1);
+    w.key(Key::R);
+    w.act(Act::Close);
+    w.key(Key::Space);
+    w.until("the picture again", |a| a.ui_media.preview.as_ref().is_some_and(|p| p.whole.is_some()));
+    assert_eq!(w.preview().unwrap().view, zoom::View::default());
 }
 
 #[test]

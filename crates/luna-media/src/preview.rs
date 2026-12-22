@@ -137,10 +137,11 @@ pub fn drawn_size(image: (u32, u32), area: (u32, u32)) -> (u32, u32) {
 
 /// PRV-18: the picture, turned as its EXIF data says and reduced to the
 /// box if larger, and what is said under it: «W × H» of the file itself,
-/// before turning.
-pub fn image(path: &Path, area: (u32, u32)) -> Result<(Image, String), DecodeError> {
+/// before turning. Last, the whole size as it is seen, turned (PRV-62).
+pub fn image(path: &Path, area: (u32, u32)) -> Result<(Image, String, (u32, u32)), DecodeError> {
     let l = decode::load(path, area.0, area.1)?;
-    Ok((l.image, format!("{} × {}", l.width, l.height)))
+    let seen = if l.orientation >= 5 { (l.height, l.width) } else { (l.width, l.height) };
+    Ok((l.image, format!("{} × {}", l.width, l.height), seen))
 }
 
 /// PRV-17: «1 elemento», «N elementos»: what a folder holds, hidden items
@@ -205,6 +206,11 @@ impl Requests {
     /// A new request: every earlier one is now stale.
     pub fn next(&self) -> u64 {
         self.0.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// The request in force, for more work on the same item (PRV-66).
+    pub fn current(&self) -> u64 {
+        self.0.load(Ordering::SeqCst)
     }
 
     pub fn is_current(&self, request: u64) -> bool {
@@ -348,11 +354,13 @@ mod tests {
             value: ::exif::Value::Short(vec![6]),
         };
         std::fs::write(&file, jpeg_with_exif(800, 400, exif_bytes(&[o]))).unwrap();
-        let (img, fact) = image(&file, (300, 300)).unwrap();
+        let (img, fact, seen) = image(&file, (300, 300)).unwrap();
         // Turned and reduced to the box…
         assert_eq!((img.width, img.height), (150, 300));
         // …and the size said is that of the file, before turning.
         assert_eq!(fact, "800 × 400");
+        // The zoom works from the whole size, turned (PRV-62).
+        assert_eq!(seen, (400, 800));
         // A small one is not enlarged.
         let small = dir.join("chica.png");
         std::fs::write(&small, png_bytes(20, 10)).unwrap();

@@ -10,6 +10,7 @@ use luna_media::archive::{self, Column as TreeColumn, Listing, Node, Tree};
 use luna_media::highlight::{Piece, Role};
 use luna_media::markdown::{Block, Span};
 use luna_media::preview::{self as pv, Kind};
+use luna_media::zoom::{self, View};
 use luna_media::{clip, font, office, pdf};
 
 /// The preview while it is open.
@@ -52,6 +53,17 @@ pub(super) struct Preview {
     pub(super) scroll: Option<bool>,
     /// PRV-37: what happened to the last member taken out.
     pub(super) note: String,
+    /// PRV-62: the whole size of a picture file, as it is seen; only
+    /// pictures that can be looked at closer have it.
+    pub(super) whole: Option<(u32, u32)>,
+    /// PRV-62 to 66: zoom, place and turns; each file starts fitted.
+    pub(super) view: View,
+    /// The scale that fitted at the last frame, for the keys, and the room
+    /// the picture had.
+    pub(super) fit: f32,
+    pub(super) room: Rect,
+    /// PRV-66: the whole file was asked for already.
+    pub(super) full_asked: bool,
 }
 
 impl Preview {
@@ -77,6 +89,11 @@ impl Preview {
             pdf: None,
             scroll: None,
             note: String::new(),
+            whole: None,
+            view: View::default(),
+            fit: 1.0,
+            room: Rect::NOTHING,
+            full_asked: false,
         }
     }
 
@@ -110,6 +127,10 @@ pub(super) enum Loaded {
     /// PRV-15: what kind of preview, and the type the file turned out to be.
     Kind(Kind, String),
     Picture(Image),
+    /// PRV-62: a picture file, and its whole size as it is seen.
+    Photo(Image, (u32, u32)),
+    /// PRV-66: the same picture, decoded larger for the zoom.
+    Full(Image),
     Facts(String),
     AvFacts(Vec<(String, String)>),
     Message(String),
@@ -179,8 +200,8 @@ impl Load {
         match kind {
             Kind::Folder => self.send(Loaded::Facts(pv::folder_text(path, lang))),
             Kind::Image => {
-                if let Ok((image, size)) = pv::image(path, self.area) {
-                    self.send(Loaded::Picture(image));
+                if let Ok((image, size, whole)) = pv::image(path, self.area) {
+                    self.send(Loaded::Photo(image, whole));
                     self.send(Loaded::Facts(size));
                 }
             }
@@ -411,6 +432,15 @@ impl App {
                     p.picture = Some(texture(ctx, "vista previa".into(), &image));
                 }
             }
+            Loaded::Photo(image, whole) => {
+                p.picture = Some(texture(ctx, "vista previa".into(), &image));
+                p.whole = Some(whole);
+            }
+            Loaded::Full(image) => {
+                if p.whole.is_some() {
+                    p.picture = Some(texture(ctx, "vista previa".into(), &image));
+                }
+            }
             Loaded::Facts(text) => p.facts = text,
             Loaded::AvFacts(facts) => p.av_facts = facts,
             Loaded::Message(text) => p.message = text,
@@ -523,6 +553,27 @@ impl App {
             self.media_act(Act::Page(true));
         } else if pressed(Key::Enter) {
             self.media_act(Act::OpenShown);
+        } else if let Some(p) = self.ui_media.preview.as_mut().filter(|p| p.whole.is_some()) {
+            // PRV-63, PRV-65: the keys of a picture. Shift+R before R:
+            // a key without Shift also answers with it.
+            let shifted = |k: Key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, k));
+            let (fit, middle) = (p.fit, (0.0, 0.0));
+            if shifted(Key::R) {
+                p.view.turn(false);
+            } else if pressed(Key::R) {
+                p.view.turn(true);
+            } else if pressed(Key::Plus) || pressed(Key::Equals) {
+                p.view.zoom_by(zoom::STEP, middle, fit);
+            } else if pressed(Key::Minus) {
+                p.view.zoom_by(1.0 / zoom::STEP, middle, fit);
+            } else if pressed(Key::Num0) {
+                p.view = View {
+                    turns: p.view.turns,
+                    ..View::default()
+                };
+            } else if pressed(Key::Num1) {
+                p.view.zoom_to(1.0, middle, fit);
+            }
         } else if self.ui_media.player.status().is_some() && pressed(Key::P) {
             self.ui_media.player.toggle();
         }
@@ -589,6 +640,10 @@ impl App {
             let hint = clip::hint(player.is_some(), self.lang);
             let hint = shown_text(ui.ctx(), hint.to_string(), &hint.replace('←', "<").replace('→', ">"));
             ui.label(RichText::new(hint).size(self.scaled(11.0)).color(dim));
+            if p.whole.is_some() {
+                let keys = shown_text(ui.ctx(), zoom::hint(self.lang).to_string(), &zoom::hint(self.lang).replace('−', "-"));
+                ui.label(RichText::new(keys).size(self.scaled(11.0)).color(dim));
+            }
             let facts = self.facts_job(&p, dim);
             if !facts.text.is_empty() {
                 ui.add(egui::Label::new(facts).wrap());
@@ -596,7 +651,7 @@ impl App {
             if let Some((state, position, plan)) = player {
                 self.player_ui(ui, state, position, plan);
             }
-            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p));
+            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p, true));
         });
         self.ui_media.preview = Some(p);
     }
@@ -678,7 +733,9 @@ impl App {
     }
 
     /// What fills the middle (PRV-15 to 41).
-    pub(super) fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview) {
+    /// `closer`: a picture can be zoomed, moved and turned (PRV-62; the
+    /// Space window, not the pane).
+    pub(super) fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview, closer: bool) {
         let area = ui.available_size();
         let scroll = p.scroll.take().map(|down| if down { -area.y } else { area.y });
         match p.kind {
@@ -730,7 +787,8 @@ impl App {
                     self.archive_tree(ui, view, scroll);
                 }
             }
-            _ => match &p.picture {
+            _ => match p.picture.clone() {
+                Some(tex) if closer && p.whole.is_some() => self.closer_picture(ui, p, &tex, area),
                 Some(tex) => {
                     // PRV-10: fitted again as the window changes, never enlarged.
                     let ppp = ui.ctx().pixels_per_point();
@@ -756,6 +814,87 @@ impl App {
                 }
             },
         }
+    }
+
+    /// PRV-62 to 66: a picture to look at closer: the wheel or a pinch
+    /// zooms at the pointer, a double click goes to 100 % and back, a drag
+    /// moves it, and it turns by quarters. Only the view changes.
+    fn closer_picture(&mut self, ui: &mut egui::Ui, p: &mut Preview, tex: &egui::TextureHandle, area: egui::Vec2) {
+        let Some(whole) = p.whole else { return };
+        let ppp = ui.ctx().pixels_per_point();
+        let (rect, response) = ui.allocate_exact_size(area, Sense::click_and_drag());
+        let room = (area.x * ppp, area.y * ppp);
+        let size = zoom::turned(whole, p.view.turns);
+        let fit = zoom::fit_scale(size, room);
+        (p.fit, p.room) = (fit, rect);
+        let at = response
+            .hover_pos()
+            .map_or((0.0, 0.0), |q| ((q.x - rect.center().x) * ppp, (q.y - rect.center().y) * ppp));
+        if response.hovered() {
+            // A notch of the wheel is about 50 points: one step of 1.25.
+            let (wheel, pinch) = ui.input(|i| (i.smooth_scroll_delta.y, i.zoom_delta()));
+            let factor = pinch * (wheel / 225.0).exp();
+            if (factor - 1.0).abs() > 1e-4 {
+                p.view.zoom_by(factor, at, fit);
+            }
+        }
+        if response.double_clicked() {
+            p.view.toggle(at, fit);
+        }
+        if response.dragged() {
+            let d = response.drag_delta();
+            p.view.pan = (p.view.pan.0 + d.x * ppp, p.view.pan.1 + d.y * ppp);
+        }
+        p.view.clamp(size, room, fit);
+        let scale = p.view.scale(fit);
+        // Drawn upright, then turned about its middle.
+        let upright = zoom::turned(whole, 0);
+        let middle = rect.center() + vec2(p.view.pan.0, p.view.pan.1) / ppp;
+        let mut mesh = egui::Mesh::with_texture(tex.id());
+        let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        mesh.add_rect_with_uv(Rect::from_center_size(middle, vec2(upright.0, upright.1) * scale / ppp), uv, Color32::WHITE);
+        if p.view.turns > 0 {
+            mesh.rotate(egui::emath::Rot2::from_angle(f32::from(p.view.turns) * std::f32::consts::FRAC_PI_2), middle);
+        }
+        let painter = ui.painter_at(rect);
+        painter.add(mesh);
+        // PRV-66: how large, while not fitted.
+        if let Some(badge) = p.view.badge() {
+            let galley = painter.layout_no_wrap(badge, FontId::proportional(self.scaled(12.0)), c(self.theme.fg));
+            let at = rect.right_top() + vec2(-10.0 - galley.size().x, 10.0);
+            let back = Rect::from_min_size(at, galley.size()).expand2(vec2(7.0, 3.0));
+            painter.rect_filled(back, 6.0, c(self.theme.bg_dark).gamma_multiply(0.85));
+            painter.galley(at, galley, c(self.theme.fg));
+        }
+        let movable = size.0 * scale > room.0 + 0.5 || size.1 * scale > room.1 + 0.5;
+        if response.dragged() && movable {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+        } else if response.hovered() && movable {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+        }
+        // PRV-66: closer than the decoded picture shows, the whole file
+        // (as large as a texture may be), once.
+        let cap = ui.input(|i| i.max_texture_side).min(16384) as u32;
+        let [tw, th] = tex.resolution();
+        if !p.full_asked && zoom::needs_full((tw as u32, th as u32), whole, scale, cap) {
+            p.full_asked = true;
+            self.load_full(ui.ctx(), p.entry.path.clone(), cap);
+        }
+    }
+
+    /// PRV-66: the picture decoded again up to `cap` a side, for the same
+    /// request: if the preview moved on meanwhile, it is for nobody.
+    fn load_full(&self, ctx: &egui::Context, path: PathBuf, cap: u32) {
+        let (tx, ctx) = (self.ui_media.tx.clone(), ctx.clone());
+        let request = self.ui_media.requests.current();
+        std::thread::spawn(move || {
+            if let Ok((image, _, _)) = pv::image(&path, (cap, cap)) {
+                let loaded = Loaded::Full(image);
+                if tx.send(Msg::Preview { request, pane: false, loaded }).is_ok() {
+                    ctx.request_repaint();
+                }
+            }
+        });
     }
 
     /// PRV-33 to 35: the tree of an archive, with its titles.

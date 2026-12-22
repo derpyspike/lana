@@ -186,6 +186,10 @@ const EN: &[(&str, &str)] = &[
         "←/→ anterior y siguiente  ·  Intro abrir  ·  Espacio o Esc cerrar",
         "←/→ previous and next  ·  Enter open  ·  Space or Esc close",
     ),
+    (
+        "Rueda o +/− zoom  ·  doble clic 100 %  ·  0 ajustar  ·  R girar",
+        "Wheel or +/− zoom  ·  double-click 100 %  ·  0 fit  ·  R turn",
+    ),
     ("Leyendo metadatos…", "Reading metadata…"),
     ("Este archivo no tiene metadatos legibles.", "This file has no readable metadata."),
     // Not in Luna 1.5.1, which showed what exiv2 printed and read every

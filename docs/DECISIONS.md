@@ -343,3 +343,13 @@ looked over and corrected.
   (x = 6,020 in a 1,280-wide window) and its width to the 600 maximum.
   Cells now wrap at their share of the width, and Markdown scrolls both
   ways. Test `prv_73_a_wide_markdown_table_stays_inside_the_pane`.
+- **Photo zoom in the Space window only (PRV-62 to 66)** The pane is narrow
+  and only glances at whatever is selected; looking closer belongs in the
+  big window. The plain wheel zooms (no Ctrl needed), as in macOS Preview and
+  most image viewers, because nothing scrolls over a picture. Units are
+  screen pixels per file pixel, so «100 %» is sharp on any display scale.
+  The picture is decoded for the window first and again whole only when
+  the zoom passes what was decoded (`zoom::needs_full`), capped by the
+  GPU's largest texture: a 50 MP photo costs nothing until one zooms in.
+  The math (`luna_media::zoom`) is pure and tested on its own; the rig's
+  mouse (`raton`) learned `rueda N` for the wheel.

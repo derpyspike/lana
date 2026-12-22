@@ -3,7 +3,7 @@
 //! **Run it only inside a compositor made for the test**, never in the
 //! session one is working in: see docs/RUST-PLAN.md, «Trying drag and drop».
 //!
-//!     raton ANCHO ALTO  mover X Y  pulsar  esperar MS  soltar  …
+//!     raton ANCHO ALTO  mover X Y  pulsar  esperar MS  soltar  rueda N  …
 
 #[cfg(target_os = "linux")]
 mod raton {
@@ -87,6 +87,20 @@ mod raton {
                         queue.roundtrip(&mut State)?;
                         std::thread::sleep(Duration::from_millis(40));
                     }
+                }
+                // N notches of the wheel; up (away from the hand) when positive.
+                "rueda" => {
+                    let notches: i32 = args.get(i + 1).and_then(|a| a.parse().ok()).expect("falta un número");
+                    let axis = wl_pointer::Axis::VerticalScroll;
+                    for _ in 0..notches.unsigned_abs() {
+                        let up = if notches > 0 { -1 } else { 1 };
+                        pointer.axis_source(wl_pointer::AxisSource::Wheel);
+                        pointer.axis_discrete(now(), axis, f64::from(up * 15), up);
+                        pointer.frame();
+                        queue.roundtrip(&mut State)?;
+                        std::thread::sleep(Duration::from_millis(60));
+                    }
+                    i += 1;
                 }
                 "esperar" => {
                     queue.roundtrip(&mut State)?;

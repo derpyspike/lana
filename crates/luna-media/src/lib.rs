@@ -37,6 +37,7 @@ mod sound_pw;
 pub mod text;
 pub mod thumb;
 pub mod uri;
+pub mod zoom;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
