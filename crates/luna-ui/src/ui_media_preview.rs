@@ -7,6 +7,7 @@
 
 use super::*;
 use luna_media::archive::{self, Column as TreeColumn, Listing, Node, Tree};
+use luna_media::highlight::{Piece, Role};
 use luna_media::markdown::{Block, Span};
 use luna_media::preview::{self as pv, Kind};
 use luna_media::{clip, font, office, pdf};
@@ -38,6 +39,8 @@ pub(super) struct Preview {
     pub(super) message: String,
     pub(super) text: Option<String>,
     pub(super) blocks: Option<Vec<Block>>,
+    /// PRV-60: `text` in colour, when it is code a grammar knows.
+    pub(super) code: Option<Vec<Piece>>,
     pub(super) archive: Option<ArchiveView>,
     /// PRV-19: from 1; 0 while there are none.
     pub(super) page: u32,
@@ -67,6 +70,7 @@ impl Preview {
             message: String::new(),
             text: None,
             blocks: None,
+            code: None,
             archive: None,
             page: 0,
             pages: 0,
@@ -111,6 +115,8 @@ pub(super) enum Loaded {
     Message(String),
     Text(Option<String>),
     Markdown(Option<Vec<Block>>),
+    /// PRV-60: the text, in colour; it comes after the text itself.
+    Code(Vec<Piece>),
     /// PRV-19: a page drawn.
     Pages {
         pdf: PathBuf,
@@ -210,7 +216,14 @@ impl Load {
                 self.send(Loaded::Archive(listing, tree));
             }
             Kind::Markdown => self.send(Loaded::Markdown(pv::markdown_blocks(path))),
-            Kind::Text => self.send(Loaded::Text(luna_media::text::load(path, lang))),
+            Kind::Text => {
+                let text = luna_media::text::load(path, lang);
+                self.send(Loaded::Text(text.clone()));
+                // The text at once; its colours when they are worked out.
+                if let Some(code) = text.and_then(|t| luna_media::highlight::file(path, &t)) {
+                    self.send(Loaded::Code(code));
+                }
+            }
             Kind::Icon => {
                 // A type face shows a sample of itself.
                 if thumb::is_font(&mime) {
@@ -396,6 +409,7 @@ impl App {
             Loaded::AvFacts(facts) => p.av_facts = facts,
             Loaded::Message(text) => p.message = text,
             Loaded::Text(text) => p.text = text,
+            Loaded::Code(code) => p.code = Some(code),
             Loaded::Markdown(blocks) => p.blocks = blocks,
             Loaded::Pages { pdf: file, page, pages, image } => {
                 p.has_pages = true;
@@ -667,11 +681,22 @@ impl App {
                     if let Some(dy) = scroll {
                         ui.scroll_with_delta(vec2(0.0, dy));
                     }
-                    let text = RichText::new(p.text.as_deref().unwrap_or_default())
-                        .family(FontFamily::Monospace)
-                        .size(self.ui_text())
-                        .color(c(self.theme.fg));
-                    ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend));
+                    match &p.code {
+                        Some(code) => {
+                            // Each line from the left, as the plain text is.
+                            let job = self.code_job(code, self.ui_text());
+                            ui.with_layout(egui::Layout::top_down(Align::Min), |ui| {
+                                ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
+                            });
+                        }
+                        None => {
+                            let text = RichText::new(p.text.as_deref().unwrap_or_default())
+                                .family(FontFamily::Monospace)
+                                .size(self.ui_text())
+                                .color(c(self.theme.fg));
+                            ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend));
+                        }
+                    }
                 });
             }
             Some(Kind::Markdown) if p.blocks.is_some() => {
@@ -838,14 +863,55 @@ impl App {
         self.job("", size, color, face).sections.first().map(|s| s.format.clone()).unwrap_or_default()
     }
 
-    fn spans_job(&self, spans: &[Span], size: f32, all_bold: bool, width: f32) -> LayoutJob {
+    /// PRV-60: the colour of a piece of code, from the theme's own.
+    fn role_color(&self, role: Role) -> Color32 {
+        let t = &self.theme;
+        c(match role {
+            Role::Plain => t.fg,
+            Role::Comment => t.fg_dim,
+            Role::String => t.green,
+            Role::Escape => t.cyan,
+            Role::Number | Role::Constant => t.orange,
+            Role::Keyword => t.magenta,
+            Role::Operator => t.cyan,
+            Role::Function => t.blue,
+            Role::Type => t.yellow,
+            Role::Tag => t.red,
+            Role::Attribute => t.yellow,
+            Role::Invalid => t.red,
+        })
+    }
+
+    /// PRV-60: code in colour, in the monospace font; comments in italics.
+    fn code_job(&self, pieces: &[Piece], size: f32) -> LayoutJob {
+        let mut formats: HashMap<Role, TextFormat> = HashMap::new();
+        let mut job = LayoutJob::default();
+        for (role, text) in pieces {
+            let format = formats
+                .entry(*role)
+                .or_insert_with(|| self.span_format(size, self.role_color(*role), false, *role == Role::Comment, true))
+                .clone();
+            job.append(text, 0.0, format);
+        }
+        job
+    }
+
+    /// PRV-39, PRV-61: `base` is the colour of the text; links in the
+    /// accent, `code` in its own colour on a tint.
+    fn spans_job(&self, spans: &[Span], size: f32, all_bold: bool, width: f32, base: Color32) -> LayoutJob {
         let t = &self.theme;
         let mut job = LayoutJob::default();
         for s in spans {
-            let color = if s.link.is_some() { c(t.accent) } else { c(t.fg) };
+            let color = if s.link.is_some() {
+                c(t.accent)
+            } else if s.code {
+                c(t.orange)
+            } else {
+                base
+            };
             let mut format = self.span_format(size, color, all_bold || s.bold, s.italic, s.code);
             if s.code {
-                format.background = alpha(t.fg, 20);
+                format.background = alpha(t.fg, 22);
             }
             if s.strike {
                 format.strikethrough = Stroke::new(1.0, color);
@@ -863,8 +929,8 @@ impl App {
     /// PRV-39: a run of text whose links can be clicked: the hand over a
     /// link, its address as a tip, and the click kept for the end of the
     /// frame.
-    fn md_label(&self, ui: &mut egui::Ui, spans: &[Span], size: f32, all_bold: bool, width: f32) {
-        let job = self.spans_job(spans, size, all_bold, width);
+    fn md_label(&self, ui: &mut egui::Ui, spans: &[Span], size: f32, all_bold: bool, width: f32, base: Color32) {
+        let job = self.spans_job(spans, size, all_bold, width, base);
         if spans.iter().all(|s| s.link.is_none()) {
             ui.add(egui::Label::new(job));
             return;
@@ -921,80 +987,150 @@ impl App {
         }
     }
 
+    /// PRV-39, PRV-61: a block, in the theme's colours.
     fn markdown_block(&self, ui: &mut egui::Ui, block: &Block) {
         let t = &self.theme;
         let width = ui.available_width();
+        let text = self.ui_text() + 1.0;
         match block {
             Block::Heading { level, spans } => {
-                let size = match level {
-                    1 => 22.0,
-                    2 => 19.0,
-                    3 => 16.0,
-                    _ => 14.0,
+                let (size, color) = match level {
+                    1 => (24.0, t.accent),
+                    2 => (20.0, t.blue),
+                    3 => (17.0, t.cyan),
+                    4 => (15.0, t.green),
+                    5 => (14.0, t.yellow),
+                    _ => (14.0, t.magenta),
                 };
-                ui.add_space(4.0);
-                self.md_label(ui, spans, size, true, width);
+                ui.add_space(if *level <= 2 { 8.0 } else { 4.0 });
+                self.md_label(ui, spans, size, true, width, c(color));
+                if *level <= 2 {
+                    // The first two levels underlined, as GitHub does.
+                    let y = ui.cursor().top() + 2.0;
+                    let x = ui.max_rect().x_range();
+                    ui.painter().hline(x, y, Stroke::new(1.0, alpha(color, 90)));
+                    ui.add_space(6.0);
+                }
             }
             Block::Paragraph(spans) => {
-                self.md_label(ui, spans, self.ui_text() + 1.0, false, width);
+                self.md_label(ui, spans, text, false, width, c(t.fg));
             }
-            Block::Code { text, .. } => {
+            Block::Code { lang, text: code, pieces } => {
                 egui::Frame::NONE
                     .fill(alpha(t.fg, 14))
+                    .stroke(Stroke::new(1.0, alpha(t.fg, 24)))
                     .corner_radius(look::radius_small())
-                    .inner_margin(8)
+                    .inner_margin(10)
                     .show(ui, |ui| {
-                        let code = RichText::new(text.trim_end_matches('\n'))
-                            .family(FontFamily::Monospace)
-                            .size(self.ui_text())
-                            .color(c(t.fg));
-                        ui.add(egui::Label::new(code).wrap_mode(egui::TextWrapMode::Extend));
+                        ui.set_min_width(ui.available_width());
+                        if !lang.is_empty() {
+                            // The language, small, in the corner.
+                            let r = ui.max_rect();
+                            ui.painter().text(
+                                r.right_top() + vec2(0.0, -4.0),
+                                Align2::RIGHT_TOP,
+                                lang,
+                                FontId::proportional(self.ui_text() - 2.0),
+                                c(t.fg_dim),
+                            );
+                        }
+                        if pieces.is_empty() {
+                            let code = RichText::new(code.trim_end_matches('\n'))
+                                .family(FontFamily::Monospace)
+                                .size(self.ui_text())
+                                .color(c(t.fg));
+                            ui.add(egui::Label::new(code).wrap_mode(egui::TextWrapMode::Extend));
+                        } else {
+                            let job = self.code_job(pieces, self.ui_text());
+                            ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
+                        }
                     });
             }
             Block::List { start, items } => {
                 for (i, item) in items.iter().enumerate() {
-                    let mark = match start {
-                        Some(n) => format!("{}.", n + i as u64),
-                        None => shown_text(ui.ctx(), "•".to_string(), "-"),
+                    let (task, blocks) = match item.split_first() {
+                        Some((Block::Task(done), rest)) => (Some(*done), rest),
+                        _ => (None, item.as_slice()),
                     };
                     ui.horizontal_top(|ui| {
-                        ui.add_sized(vec2(22.0, 16.0), egui::Label::new(RichText::new(mark).color(c(t.fg_dim))));
+                        let (mark_rect, _) = ui.allocate_exact_size(vec2(22.0, text * 1.3), Sense::hover());
+                        let p = ui.painter();
+                        match (task, start) {
+                            (Some(done), _) => {
+                                // PRV-61: a box, ticked in the accent.
+                                let b = Rect::from_center_size(mark_rect.left_center() + vec2(7.0, 0.0), vec2(12.0, 12.0));
+                                if done {
+                                    p.rect_filled(b, 3.0, c(t.accent));
+                                    let tick = [
+                                        b.left_center() + vec2(2.5, 0.0),
+                                        b.center_bottom() + vec2(-1.0, -3.0),
+                                        b.right_top() + vec2(-2.5, 3.0),
+                                    ];
+                                    p.line(tick.to_vec(), Stroke::new(1.8, c(t.accent_text)));
+                                } else {
+                                    p.rect_stroke(b, 3.0, Stroke::new(1.3, c(t.fg_dim)), egui::StrokeKind::Inside);
+                                }
+                            }
+                            (None, Some(n)) => {
+                                p.text(
+                                    mark_rect.left_center(),
+                                    Align2::LEFT_CENTER,
+                                    format!("{}.", n + i as u64),
+                                    FontId::proportional(text),
+                                    c(t.accent),
+                                );
+                            }
+                            (None, None) => {
+                                p.circle_filled(mark_rect.left_center() + vec2(6.0, 0.0), 2.6, c(t.accent));
+                            }
+                        }
                         ui.vertical(|ui| {
-                            for b in item {
+                            for b in blocks {
                                 self.markdown_block(ui, b);
                             }
                         });
                     });
                 }
             }
+            Block::Task(_) => {} // drawn by its list
             Block::Quote(blocks) => {
-                let shown = ui.horizontal_top(|ui| {
-                    ui.add_space(12.0);
-                    ui.vertical(|ui| {
+                let shown = egui::Frame::NONE
+                    .fill(alpha(t.accent, 16))
+                    .corner_radius(look::radius_small())
+                    .inner_margin(egui::Margin {
+                        left: 14,
+                        right: 8,
+                        top: 6,
+                        bottom: 6,
+                    })
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
                         for b in blocks {
                             self.markdown_block(ui, b);
                         }
                     });
-                });
                 let r = shown.response.rect;
-                ui.painter().vline(r.left() + 4.0, r.y_range(), Stroke::new(3.0, c(t.muted)));
+                ui.painter().vline(r.left() + 2.0, r.y_range(), Stroke::new(3.0, c(t.accent)));
             }
             Block::Table { head, rows } => {
-                egui::Grid::new(ui.next_auto_id()).striped(true).spacing(vec2(16.0, 4.0)).show(ui, |ui| {
+                egui::Grid::new(ui.next_auto_id()).striped(true).spacing(vec2(16.0, 6.0)).show(ui, |ui| {
                     for cell in head {
-                        self.md_label(ui, cell, self.ui_text(), true, f32::INFINITY);
+                        self.md_label(ui, cell, self.ui_text(), true, f32::INFINITY, c(t.accent));
                     }
                     ui.end_row();
                     for row in rows {
                         for cell in row {
-                            self.md_label(ui, cell, self.ui_text(), false, f32::INFINITY);
+                            self.md_label(ui, cell, self.ui_text(), false, f32::INFINITY, c(t.fg));
                         }
                         ui.end_row();
                     }
                 });
             }
             Block::Rule => {
-                ui.separator();
+                ui.add_space(4.0);
+                let y = ui.cursor().top();
+                ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0, alpha(t.fg, 50)));
+                ui.add_space(8.0);
             }
         }
     }

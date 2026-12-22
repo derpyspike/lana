@@ -319,3 +319,14 @@ looked over and corrected.
   folder (Jenny missed it the first time). Over the zbus the file chooser
   already brings, behind a `notify` feature on by default; elsewhere than
   Linux, or with no notification service, only the status bar tells.
+- **Previews like macOS Preview**: Jenny asked for both a pane beside the
+  view and a fuller viewer, and Markdown in colour. Both use the one
+  preview loader. Order: colours first (small), then the pane, photo zoom,
+  the PDF viewer. No editing for now.
+- **Code in colour: syntect with two-face** (Jenny chose A over a small
+  highlighter of our own): ~200 languages, including TOML, Nix and
+  TypeScript, which syntect alone lacks. The pure-Rust `regex-fancy`
+  engine, so no Oniguruma (C). Only the grammar's scopes are used; the
+  colours come from the theme, so code follows it and Noctalia. Limits
+  (5,000 lines, 256 KB, a line over 4,000 characters) keep big or
+  minified files quick; the rest stays plain.

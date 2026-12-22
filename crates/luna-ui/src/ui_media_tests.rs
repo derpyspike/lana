@@ -7,6 +7,7 @@ use super::*;
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::Harness;
 use luna_media::archive::Column as TreeColumn;
+use luna_media::highlight::Role;
 use luna_media::markdown::Block;
 use luna_media::preview::Kind;
 
@@ -285,6 +286,40 @@ fn prv_01_08_space_opens_the_preview_arrows_walk_esc_closes() {
     w.key(Key::Enter);
     assert!(w.preview().is_none());
     assert_eq!(w.app().opened, [w.dir.join("a.png")]);
+}
+
+#[test]
+fn prv_60_61_code_and_tasks_in_colour() {
+    let files = [
+        ("a.rs", b"// hola\nfn main() { let n = 42; }\n".to_vec()),
+        ("b.txt", b"fn main() {}\n".to_vec()),
+        ("c.md", b"- [x] hecho\n- [ ] no\n\n```python\ndef f():\n    return 1\n```\n".to_vec()),
+    ];
+    let mut w = window("vista-previa-color", 2, "", &files);
+    w.select(&["a.rs"]);
+    w.key(Key::Space);
+    // The text first; then its colours, the keyword among them.
+    w.until("the colours", |a| a.ui_media.preview.as_ref().is_some_and(|p| p.code.is_some()));
+    let code = w.preview().unwrap().code.clone().unwrap();
+    assert!(code.iter().any(|(r, t)| *r == Role::Keyword && t == "fn"), "{code:?}");
+    assert_eq!(code.iter().map(|(_, t)| t.as_str()).collect::<String>(), "// hola\nfn main() { let n = 42; }\n");
+    // A text file is not code, whatever it says.
+    w.key(Key::ArrowRight);
+    w.until("the text", |a| a.ui_media.preview.as_ref().is_some_and(|p| p.text.is_some()));
+    for _ in 0..5 {
+        w.h.step();
+    }
+    assert!(w.preview().unwrap().code.is_none());
+    // Markdown: the boxes, and the code block in colour.
+    w.key(Key::ArrowRight);
+    w.until("the Markdown", |a| a.ui_media.preview.as_ref().is_some_and(|p| p.blocks.is_some()));
+    let blocks = w.preview().unwrap().blocks.clone().unwrap();
+    let Block::List { items, .. } = &blocks[0] else { panic!("{blocks:?}") };
+    assert_eq!((&items[0][0], &items[1][0]), (&Block::Task(true), &Block::Task(false)));
+    let Block::Code { pieces, .. } = &blocks[1] else { panic!("{blocks:?}") };
+    assert!(pieces.iter().any(|(r, t)| *r == Role::Keyword && t == "def"), "{pieces:?}");
+    // The item's text, drawn after its box.
+    w.h.get_by_label("hecho");
 }
 
 #[test]

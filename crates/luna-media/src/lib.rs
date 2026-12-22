@@ -21,6 +21,7 @@ pub mod clip;
 pub mod decode;
 pub mod exif;
 pub mod font;
+pub mod highlight;
 mod i18n;
 pub mod markdown;
 pub mod meta;

@@ -27,10 +27,16 @@ pub enum Block {
     },
     Paragraph(Vec<Span>),
     /// A fenced or indented block; `lang` is what follows the fence.
+    /// `pieces`: the text in colour (PRV-60), empty until `colour_code`
+    /// fills them, and when no grammar knows the language.
     Code {
         lang: String,
         text: String,
+        pieces: Vec<crate::highlight::Piece>,
     },
+    /// PRV-61: the box of an item of a task list, ticked or not: the
+    /// first block of its item.
+    Task(bool),
     /// `start` is the number of the first item of a numbered list. Each
     /// item is blocks again: a paragraph, a list inside…
     List {
@@ -170,7 +176,11 @@ pub fn parse(text: &str) -> Vec<Block> {
                 TagEnd::CodeBlock => {
                     if let Some((lang, text)) = b.code.take() {
                         let text = text.strip_suffix('\n').unwrap_or(&text).to_string();
-                        b.push(Block::Code { lang, text });
+                        b.push(Block::Code {
+                            lang,
+                            text,
+                            pieces: Vec::new(),
+                        });
                     }
                 }
                 TagEnd::TableCell => {
@@ -208,7 +218,10 @@ pub fn parse(text: &str) -> Vec<Block> {
                 b.flush();
                 b.push(Block::Rule);
             }
-            Event::TaskListMarker(done) => b.text(if done { "☑ " } else { "☐ " }, false),
+            Event::TaskListMarker(done) => {
+                b.flush();
+                b.push(Block::Task(done));
+            }
             Event::FootnoteReference(name) => b.text(&format!("[{name}]"), false),
             _ => {}
         }
@@ -217,6 +230,21 @@ pub fn parse(text: &str) -> Vec<Block> {
     match b.stack.into_iter().next() {
         Some(Frame::Blocks(blocks)) => blocks,
         _ => Vec::new(),
+    }
+}
+
+/// PRV-60: the code blocks of `blocks`, inside lists and quotes too, in
+/// colour by the word after their fence. Slow on big code: on a thread.
+pub fn colour_code(blocks: &mut [Block]) {
+    for block in blocks {
+        match block {
+            Block::Code { lang, text, pieces } => {
+                *pieces = crate::highlight::code_block(text, lang).unwrap_or_default();
+            }
+            Block::Quote(inside) => colour_code(inside),
+            Block::List { items, .. } => items.iter_mut().for_each(|i| colour_code(i)),
+            _ => {}
+        }
     }
 }
 
@@ -325,13 +353,16 @@ mod tests {
                 },
             ]
         );
-        // Boxes of a task list are drawn as characters.
-        let tasks = parse("- [x] hecho\n- [ ] por hacer\n");
-        let Block::List { items, .. } = &tasks[0] else {
-            panic!("{tasks:?}");
-        };
-        assert_eq!(items[0], [para("☑ hecho")]);
-        assert_eq!(items[1], [para("☐ por hacer")]);
+        // PRV-61: the boxes of a task list, first in their items (also
+        // in a loose list, where the text is a paragraph).
+        for text in ["- [x] hecho\n- [ ] por hacer\n", "- [x] hecho\n\n- [ ] por hacer\n"] {
+            let tasks = parse(text);
+            let Block::List { items, .. } = &tasks[0] else {
+                panic!("{tasks:?}");
+            };
+            assert_eq!(items[0], [Block::Task(true), para("hecho")]);
+            assert_eq!(items[1], [Block::Task(false), para("por hacer")]);
+        }
     }
 
     #[test]
@@ -342,14 +373,24 @@ mod tests {
             [
                 Block::Code {
                     lang: "rust".into(),
-                    text: "fn main() {\n    let *a* = 1;\n}".into()
+                    text: "fn main() {\n    let *a* = 1;\n}".into(),
+                    pieces: Vec::new(),
                 },
                 Block::Code {
                     lang: String::new(),
-                    text: "sangrado".into()
+                    text: "sangrado".into(),
+                    pieces: Vec::new(),
                 },
             ]
         );
+        // PRV-60: in colour, also inside a list; with no language, not.
+        let mut b = parse("- uno\n\n  ```rust\n  fn f() {}\n  ```\n\n```\nnada\n```\n");
+        colour_code(&mut b);
+        let Block::List { items, .. } = &b[0] else { panic!("{b:?}") };
+        let Block::Code { pieces, .. } = &items[0][1] else { panic!("{b:?}") };
+        assert!(pieces.iter().any(|(r, t)| *r == crate::highlight::Role::Keyword && t == "fn"), "{pieces:?}");
+        let Block::Code { pieces, .. } = &b[1] else { panic!("{b:?}") };
+        assert!(pieces.is_empty());
     }
 
     #[test]

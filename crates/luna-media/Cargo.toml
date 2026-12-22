@@ -37,6 +37,12 @@ flate2 = "1"
 roxmltree = "0.21"
 # Markdown, for the preview.
 pulldown-cmark = { version = "0.13", default-features = false }
+# Code in colour, in the preview of code files and Markdown: syntect's
+# grammars (Sublime Text's) and the ~200 languages `bat` knows (two-face),
+# with the pure-Rust regex engine, so no C library. The colours are the
+# theme's, given by what the grammar says each piece is.
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-fancy"] }
+two-face = { version = "0.5", default-features = false, features = ["syntect-fancy"] }
 # CLP-01: the system's sound output for the clip of a song, only with the
 # feature `sound` (ALSA on Linux, WASAPI on Windows, CoreAudio on macOS).
 cpal = { version = "0.18", optional = true }

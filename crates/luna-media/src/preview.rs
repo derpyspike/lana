@@ -186,7 +186,9 @@ pub fn frame(path: &Path, area: (u32, u32), cancel: &Cancel) -> Option<Image> {
 /// or is not text.
 pub fn markdown_blocks(path: &Path) -> Option<Vec<markdown::Block>> {
     let data = std::fs::read(path).ok()?;
-    text::decode(&data, false).map(|t| markdown::parse(&t))
+    let mut blocks = text::decode(&data, false).map(|t| markdown::parse(&t))?;
+    markdown::colour_code(&mut blocks);
+    Some(blocks)
 }
 
 /// PRV-32: what is said while an archive is being listed.
