@@ -196,7 +196,8 @@ impl App {
     /// MNU-18, for the results of a search.
     pub(super) fn ui_search_item_reveal(&mut self, ui: &mut egui::Ui, e: &Entry) {
         let one = self.selection.len() == 1;
-        if one && self.search.results.is_some() && self.menu_row(ui, "open", self.t("Abrir la carpeta que lo contiene"), "", true) {
+        let elsewhere = self.search.results.is_some() || e.path.parent().is_some_and(|p| p != self.path && self.view == View::Gallery);
+        if one && elsewhere && self.menu_row(ui, "open", self.t("Abrir la carpeta que lo contiene"), "", true) {
             self.acts.push(super::Act::UiSearch(Act::Reveal(e.path.clone())));
         }
     }
@@ -235,7 +236,11 @@ impl App {
 
     /// `arrange`: the results, while there is a search; else the folder.
     pub(super) fn ui_search_source(&self) -> &[Entry] {
-        self.search.results.as_deref().unwrap_or(&self.listed)
+        self.search
+            .results
+            .as_deref()
+            .or_else(|| self.ui_media_gallery_source())
+            .unwrap_or(&self.listed)
     }
 
     /// `arrange`: the limits of the «Filtros» menu (MOD-47 to 49), if any.

@@ -72,7 +72,12 @@ pub fn file_for(cache: &Path, size: &str, path: &Path) -> PathBuf {
 /// THB-11: the thumbnail somebody already made of `path` as it was at
 /// `mtime`, whoever made it, and the file it came from. Not rescaled.
 pub fn lookup(cache: &Path, path: &Path, mtime: i64) -> Option<(Image, PathBuf)> {
-    for size in LOOKUP {
+    lookup_in(&LOOKUP, cache, path, mtime)
+}
+
+/// The same, only in the folders of `sizes`.
+pub fn lookup_in(sizes: &[&str], cache: &Path, path: &Path, mtime: i64) -> Option<(Image, PathBuf)> {
+    for size in sizes {
         let file = file_for(cache, size, path);
         if png_mtime(&file) != Some(mtime) {
             continue;
@@ -98,7 +103,12 @@ pub fn failed_before(cache: &Path, path: &Path, mtime: i64) -> bool {
 
 /// THB-13: writes the thumbnail into `large` and says where.
 pub fn store(cache: &Path, path: &Path, mtime: i64, size: u64, image: &Image) -> io::Result<PathBuf> {
-    let dest = file_for(cache, "large", path);
+    store_in("large", cache, path, mtime, size, image)
+}
+
+/// The same, in the folder `kind` («x-large» for the 512-pixel ones).
+pub fn store_in(kind: &str, cache: &Path, path: &Path, mtime: i64, size: u64, image: &Image) -> io::Result<PathBuf> {
+    let dest = file_for(cache, kind, path);
     write_png(&dest, image, path, mtime, size)?;
     Ok(dest)
 }

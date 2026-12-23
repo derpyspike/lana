@@ -61,6 +61,7 @@ impl App {
                     shown.extend(children);
                 }
             }
+            View::Gallery => (shown, levels) = self.ui_media_gallery_lay_out(top),
             // GRP-02 to 04: the groups of the icon view one after another,
             // each item's group in `levels`.
             View::Icons if self.ui_places_grouping() => (shown, levels) = self.ui_places_lay_out(top),
@@ -100,7 +101,8 @@ impl App {
     /// PAN-42: a change in a folder open in the tree or the columns lists
     /// the panel again like one in its own folder.
     pub(super) fn watch_subs(&mut self) {
-        let mut open: Vec<PathBuf> = self.expanded.iter().chain(&self.chain).cloned().collect();
+        let below = self.ui_media_gallery_folders();
+        let mut open: Vec<PathBuf> = self.expanded.iter().chain(&self.chain).chain(below).cloned().collect();
         open.sort();
         open.dedup();
         self.watcher.watch_also(&open);

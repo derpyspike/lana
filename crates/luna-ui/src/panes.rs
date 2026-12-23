@@ -44,6 +44,7 @@ pub(super) struct Pane {
     filter_open: bool,
     filter_focus: bool,
     search: ui_search::Search,
+    gallery: ui_media::gallery::Gallery,
     view: View,
 }
 
@@ -109,6 +110,7 @@ impl App {
             filter_open,
             filter_focus,
             search,
+            gallery,
             view,
         );
     }
@@ -158,6 +160,7 @@ impl App {
             filter_open: false,
             filter_focus: false,
             search: Default::default(),
+            gallery: Default::default(),
             view: self.view,
         }
     }

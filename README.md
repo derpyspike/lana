@@ -77,6 +77,7 @@ one item not started is continuous integration on all three systems.
   as Catppuccin, Nord, Tokyo Night, Gruvbox, Dracula and Solarized, and Omarchy's
   palettes), or following the system's, Omarchy's or Noctalia's theme live. Icons come
   from your desktop's icon theme, with the bundled Yaru icons for anything missing.
+- **Gallery:** the photos and videos of a folder and its subfolders in rows, by the month they were taken; Enter shows one on the whole screen, with zoom, slideshow and what the camera wrote.
 - **Taildrop:** send files to any device of your Tailscale network from their menu, searching the devices by name or address; what other devices send you lands in `~/Downloads/Taildrop` while Lana is open.
 - **niri and Noctalia:** a «Noctalia» theme that follows Noctalia's colours as they
   change (Lana adds a small template to Noctalia's settings when you pick it),
@@ -109,7 +110,7 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 802 tests
+cargo test    # 813 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,
@@ -137,7 +138,7 @@ touch each other's files.
 | Ctrl + T / Ctrl + W, Ctrl + Tab | Tabs |
 | F3 / F6 | Split view / switch pane |
 | F9 | Sidebar |
-| Ctrl + 1 … 6 | Icons, compact, list, detailed, tree, columns |
+| Ctrl + 1 … 7 | Icons, compact, list, detailed, tree, columns, gallery |
 | Ctrl + wheel, Ctrl + + / − | Icon size |
 | Ctrl + H | Show hidden files |
 | F2 | Rename (in batch with several) |

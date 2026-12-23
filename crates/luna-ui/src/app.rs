@@ -54,6 +54,8 @@ enum View {
     Detailed,
     Tree,
     Columns,
+    /// GAL-01.
+    Gallery,
 }
 
 impl View {
@@ -64,6 +66,7 @@ impl View {
             3 => View::Detailed,
             4 => View::Tree,
             5 => View::Columns,
+            6 => View::Gallery,
             _ => View::List,
         }
     }
@@ -76,6 +79,7 @@ impl View {
             View::Detailed => 3,
             View::Tree => 4,
             View::Columns => 5,
+            View::Gallery => 6,
         }
     }
 
@@ -88,19 +92,21 @@ impl View {
             View::Detailed => "details",
             View::Tree => "tree",
             View::Columns => "columns",
+            View::Gallery => "pictures",
         }
     }
 }
 
-/// The six views of Luna, in the order of the menu: drawing, name, and which
-/// of them exists here.
-const VIEWS: [(&str, &str, Option<View>); 6] = [
+/// The six views of Luna, in the order of the menu, and the gallery:
+/// drawing, name, and which of them exists here.
+const VIEWS: [(&str, &str, Option<View>); 7] = [
     ("icons", "Iconos", Some(View::Icons)),
     ("compact", "Compacta", Some(View::Compact)),
     ("list", "Lista", Some(View::List)),
     ("details", "Lista detallada", Some(View::Detailed)),
     ("tree", "Árbol", Some(View::Tree)),
     ("columns", "Columnas", Some(View::Columns)),
+    ("pictures", "Galería", Some(View::Gallery)),
 ];
 
 /// The columns of the list views (PAN-39).
@@ -548,6 +554,7 @@ pub struct App {
     filter_focus: bool,
     /// The search of the active panel (ui_search.rs).
     search: ui_search::Search,
+    gallery: ui_media::gallery::Gallery,
     order: Order,
     names: NameOrder,
     view: View,
@@ -751,6 +758,7 @@ impl App {
             filter_open: false,
             filter_focus: false,
             search: Default::default(),
+            gallery: Default::default(),
             order: Order {
                 column: Column::from_setting(settings.int("view/sortColumn", 0)),
                 descending: settings.bool("view/sortDescending", false),
@@ -925,6 +933,11 @@ impl App {
 
     /// Bigger or smaller icons in the view that is showing (PAN-31).
     fn zoom(&mut self, step: i64) {
+        if self.view == View::Gallery {
+            self.ui_media_gallery_zoom(step);
+            self.save_settings();
+            return;
+        }
         let (value, max) = if self.view == View::Icons {
             (&mut self.icon_zoom, ICON_SIZES.len() - 1)
         } else {
@@ -1493,6 +1506,7 @@ impl App {
         for act in std::mem::take(&mut self.acts) {
             let Some(act) = self.ui_admin_take(ctx, act) else { continue }; // ADM-21 to 31
             match act {
+                Act::Open(e) if self.ui_media_gallery_opens(&e) => {} // GAL-10
                 Act::Open(e) => {
                     // PAN-19: opening a file of the selection opens every
                     // selected file; a folder is entered.
@@ -2342,6 +2356,9 @@ impl App {
     // ---- keyboard ----
 
     fn keys(&mut self, ctx: &egui::Context) {
+        if self.ui_media_full_keys(ctx) {
+            return; // GAL-11: nothing reaches the window under the photo
+        }
         // A question on screen takes the keys; so does an open menu, which
         // closes with Esc (it was taken here before the menu saw it).
         if self.asking.is_some() || self.confirm_delete.is_some() || self.confirm_trash.is_some() {
@@ -2476,14 +2493,21 @@ impl App {
         } else if pressed(ctrl, Key::Minus) {
             self.zoom(-1);
         } else if pressed(none, Key::Enter) {
-            self.acts.push(Act::OpenSelected);
+            // GAL-10: one photo of the gallery, on the whole screen.
+            let one = self.selected();
+            if !matches!(one.as_slice(), [e] if self.ui_media_gallery_opens(e)) {
+                self.acts.push(Act::OpenSelected);
+            }
         } else if pressed(shift, Key::Delete) {
             // Before Supr alone, which would also match and send it to the trash.
             self.acts.push(Act::DeleteForGood);
         } else if pressed(none, Key::Delete) {
             self.acts.push(Act::TrashSelected);
         }
-        for (k, key) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6].into_iter().enumerate() {
+        for (k, key) in [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7]
+            .into_iter()
+            .enumerate()
+        {
             if pressed(ctrl, key) {
                 if let Some(v) = VIEWS[k].2 {
                     self.set_view(v);
@@ -2500,6 +2524,9 @@ impl App {
                 self.scroll_to_current = true;
                 return;
             }
+        }
+        if self.ui_media_gallery_keys(ctx) {
+            return; // GAL-07
         }
         if self.ui_places_group_keys(ctx) {
             self.scroll_to_current = true; // GRP-07: up and down across the groups
@@ -3678,6 +3705,7 @@ impl App {
             self.ui_search_bar(ui); // PAN-60
         }
         self.ui_places_bar(ui); // VIRT-18
+        self.ui_media_gallery_bar(ui); // GAL-02
         if let Some(message) = self.central_message() {
             let area = ui.available_rect_before_wrap();
             ui.centered_and_justified(|ui| ui.label(RichText::new(message).color(c(self.theme.fg_dim)).size(self.scaled(15.0))));
@@ -3762,6 +3790,7 @@ impl App {
             View::Compact => self.compact_view(ui),
             View::List | View::Detailed | View::Tree => self.list_view(ui),
             View::Columns => self.columns_view(ui),
+            View::Gallery => self.ui_media_gallery_view(ui),
         }
     }
 
@@ -3774,6 +3803,9 @@ impl App {
         }
         if self.loading && self.shown.is_empty() {
             return Some(self.t("Cargando…").to_string());
+        }
+        if let Some(text) = self.ui_media_gallery_message() {
+            return Some(text);
         }
         if self.shown.is_empty() {
             if let Some(text) = self.ui_places_empty_text().filter(|_| !self.filter.has_text()) {
@@ -4060,7 +4092,7 @@ impl App {
 
     /// The views drawn as rows of names (TAG-07 puts the dot after them).
     fn rows_view(&self) -> bool {
-        !matches!(self.view, View::Icons)
+        !matches!(self.view, View::Icons | View::Gallery)
     }
 
     fn owner(&self, e: &Entry) -> String {

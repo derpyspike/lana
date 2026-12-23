@@ -25,7 +25,7 @@ const BIG: i64 = i64::MAX;
 /// `session/tabs`) and the keys other parts write on their own (SET-05) are
 /// not here.
 pub const KEYS: &[(&str, Kind)] = &[
-    ("view/mode", Kind::Int(0, 0, 5)),
+    ("view/mode", Kind::Int(0, 0, 6)),
     ("view/iconZoom", Kind::Int(2, 0, 5)),
     ("view/listZoom", Kind::Int(1, 0, 3)),
     ("view/showHidden", Kind::Bool(false)),
@@ -39,6 +39,10 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("view/pathbarText", Kind::Bool(false)),
     ("view/previewPane", Kind::Bool(false)),
     ("view/previewPaneWidth", Kind::Int(340, 240, 600)),
+    ("gallery/subfolders", Kind::Bool(true)),
+    ("gallery/rowHeight", Kind::Int(2, 0, 4)),
+    ("gallery/slideSeconds", Kind::Int(4, 1, 60)),
+    ("gallery/details", Kind::Bool(false)),
     ("look/iconStyle", Kind::Int(0, 0, 2)),
     ("look/iconTheme", Kind::Text("")),
     ("look/uiFont", Kind::Int(0, 0, 2)),

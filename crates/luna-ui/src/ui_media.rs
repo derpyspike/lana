@@ -18,6 +18,8 @@ use std::cell::OnceCell;
 use std::collections::HashSet;
 use std::sync::{Condvar, Mutex};
 
+#[path = "ui_media_gallery.rs"]
+pub(in crate::app) mod gallery;
 #[path = "ui_media_pane.rs"]
 pub(in crate::app) mod pane;
 #[path = "ui_media_pdf.rs"]
@@ -25,6 +27,9 @@ mod pdfview;
 #[path = "ui_media_preview.rs"]
 mod preview;
 
+#[cfg(test)]
+#[path = "ui_media_gallery_tests.rs"]
+mod gallery_tests;
 #[cfg(test)]
 #[path = "ui_media_tests.rs"]
 mod tests;
@@ -46,6 +51,8 @@ pub(super) struct State {
     folders: OnceCell<Option<Folders>>,
     /// The preview of the space bar, while it is open (PRV).
     preview: Option<preview::Preview>,
+    /// GAL-10: it is a photo of the gallery on the whole screen.
+    full: Option<gallery::Full>,
     /// PRV-12: the number of the preview's request in force.
     requests: Arc<luna_media::preview::Requests>,
     /// PRV-70: the preview pane's item, its requests, and the item the
@@ -79,6 +86,7 @@ impl Default for State {
             options: thumb::Options::default(),
             folders: OnceCell::new(),
             preview: None,
+            full: None,
             requests: Arc::default(),
             pane: None,
             pane_requests: Arc::default(),
@@ -110,6 +118,8 @@ pub(super) enum Act {
     Extract(String),
     /// PRV-33: a click on a title of the tree of an archive.
     Sort(luna_media::archive::Column),
+    /// GAL-10 to 14.
+    Full(gallery::Do),
 }
 
 /// What other threads send back.
@@ -127,6 +137,11 @@ enum Msg {
         /// For the pane (PRV-70), not the Space window.
         pane: bool,
         loaded: preview::Loaded,
+    },
+    /// GAL-14: what a photo says of itself.
+    Details {
+        path: PathBuf,
+        sections: Vec<luna_media::Section>,
     },
     /// PRV-37: a member of `archive` was taken out to `result`.
     Extracted {
@@ -440,6 +455,8 @@ struct Req {
     mime: String,
     /// THB-31: the first lines of a text instead of a picture.
     peek: bool,
+    /// GAL-06: the larger one, for the gallery.
+    sharp: bool,
 }
 
 /// What the threads of thumbnails send back.
@@ -504,6 +521,7 @@ impl Shared {
             mime: &req.mime,
             cache: &self.folders.thumbs,
             office_cache: Some(&self.folders.user),
+            sharp: req.sharp,
             cancel: &self.cancel,
         };
         let result = job.run(&|| self.wanted(&req.key), &mut |image, _stage| {
@@ -717,6 +735,7 @@ impl App {
                     path: e.path.clone(),
                     mime,
                     peek: false,
+                    sharp: false,
                 };
                 thumbs.ask(p.ctx(), &folders, self.programs(), req);
             }
@@ -738,6 +757,7 @@ impl App {
                     path: e.path.clone(),
                     mime,
                     peek: true,
+                    sharp: false,
                 };
                 thumbs.ask(p.ctx(), &folders, self.programs(), req);
                 false
@@ -880,10 +900,11 @@ impl App {
     pub(super) fn ui_media_act(&mut self, ctx: &egui::Context, act: Act) {
         match act {
             Act::Open => self.open_preview(ctx),
-            Act::Close => self.close_preview(),
+            Act::Close => self.close_preview(ctx),
             Act::Step(by) => self.step_preview(ctx, by),
             Act::OpenShown => {
                 if let Some(p) = self.ui_media.preview.take() {
+                    self.full_over_with(ctx);
                     self.ui_media.player.stop();
                     self.open_all(ctx, vec![p.entry.clone()]);
                 }
@@ -891,6 +912,7 @@ impl App {
             Act::Page(forward) => self.turn_preview_page(ctx, forward),
             Act::Extract(inner) => self.extract_member(ctx, inner),
             Act::Sort(column) => self.sort_preview_tree(column),
+            Act::Full(what) => self.full_act(ctx, what),
         }
     }
 
@@ -923,9 +945,12 @@ impl App {
                         self.preview_loaded(ctx, loaded, pane);
                     }
                 }
+                Msg::Details { path, sections } => self.full_got_details(path, sections),
                 Msg::Extracted { archive, name, result } => self.extracted(ctx, &archive, &name, result),
             }
         }
+        self.gallery_poll(ctx);
+        self.each_other(|app| app.gallery_poll(ctx));
         self.ask_status(ctx);
     }
 

@@ -386,3 +386,11 @@ looked over and corrected.
 - **The disk usage map has three colours and not the theme's** (USE-04): in
   a treemap any two can touch, and no four of the palette tried stay apart
   for colour-blind eyes.
+- **The gallery looks into the subfolders by default** (GAL-03; Jenny,
+  2026-12-23), with a switch over the photos.
+- **A photo on the whole screen is drawn in Lana's own window** (GAL-10). A
+  second window that came up full screen was drawn once, off its middle, and
+  never again (seen in a headless sway); the tests, with no real window, passed.
+- **With a photo on the whole screen no key reaches the folder** (GAL-11):
+  the I of the details was also typed into the filter, and Supr would have
+  trashed a photo in a view nobody sees.

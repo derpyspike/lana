@@ -261,15 +261,17 @@ pub fn may_have_preview(mime: &str) -> bool {
     mime == "image/jpeg" || mime == "image/tiff" || mime.starts_with("image/x-")
 }
 
+/// GAL-04: when a photo says it was taken; nothing when it does not.
+pub fn taken(path: &Path) -> Option<NaiveDateTime> {
+    let exif = read(path)?;
+    [Tag::DateTimeOriginal, Tag::DateTime].iter().find_map(|tag| parse_date(&text(&exif, *tag)))
+}
+
 /// STA-05: the day a photo was taken: `DateTimeOriginal`, else `DateTime`,
 /// else the date of the file.
 pub fn photo_day(path: &Path) -> Option<NaiveDate> {
-    if let Some(exif) = read(path) {
-        for tag in [Tag::DateTimeOriginal, Tag::DateTime] {
-            if let Some(d) = parse_date(&text(&exif, tag)) {
-                return Some(d.date());
-            }
-        }
+    if let Some(at) = taken(path) {
+        return Some(at.date());
     }
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;
     Some(chrono::DateTime::<chrono::Local>::from(modified).date_naive())

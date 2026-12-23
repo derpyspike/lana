@@ -842,6 +842,24 @@ It is not the clipboard (that is OPS-50…55): it is the player for a piece of a
 - **GPG-32** [C] Import: picker «Importar clave pública» (Import public key), filter `*.asc *.gpg *.pgp *.key` or everything; `gpg --batch --import -- ARCHIVO`; «Claves importadas: %1» (number after `imported: `), «No se pudo importar: %1».
 - **Windows:** Gpg4win ships `gpg.exe` and Kleopatra. There is no descriptor 3: pass the password through standard input (`--passphrase-fd 0`) and the data as a file, or use an inherited pipe with `--passphrase-fd HANDLE`; with `.tar.gpg` the input is taken, so the second is needed. The system `tar.exe` to (un)pack.
 
+### Gallery (GAL)
+
+All of it *(Lana)*.
+
+- **GAL-01** A seventh view, «Galería» (Gallery; `view/mode` 6, Ctrl+7), of the photos and videos of the folder, for each panel like the others. Filter, selection, menus, dragging and renaming work as in any view.
+- **GAL-02** Only images and videos. A bar over them says how many there are and how many files of other kinds are not shown.
+- **GAL-03** «Incluir subcarpetas» (Include subfolders; `gallery/subfolders`, on): also those of the folders below, found on a thread. Links to folders are not followed, hidden folders only when hidden files are shown, `/proc` and the like never; 50 000 at most, and it says so. Not in virtual places, root's folders or a server. Folders that could not be read are counted in the bar. The nearest 500 folders are watched for changes.
+- **GAL-04** By month, the newest first, by the date the photo says (`DateTimeOriginal`, else `DateTime`; of a video, the container's `creation_time`, by ffprobe). One that says none goes by the date of the file and has a «?» in its corner, which the tooltip explains. The photos wait up to 1.5 s for their dates, so as not to jump about.
+- **GAL-05** Rows as wide as the view and of one height each, with nothing cropped; the last row of a month is not stretched. The shape comes from the header, or from the thumbnail where that is not enough (HEIC, a phone's video on its side).
+- **GAL-06** Ctrl++ and Ctrl+- change the height of the rows: 110, 160, 220, 300, 420 (`gallery/rowHeight`, 2). Where the usual thumbnail of 256 pixels would be blurred, one of 512, kept in the shared cache's `x-large`.
+- **GAL-07** ← → walk the photos; ↑ ↓ go to the one of the next row nearest across, also from month to month; RePág and AvPág, a window's height.
+- **GAL-08** A video has a ▶ in its corner. What has no thumbnail shows an icon and its name.
+- **GAL-10** Intro or a double click on a photo shows it on the whole screen, in Lana's own window; on a video, it opens with its application. «Abrir» in the menu opens the photo with its application.
+- **GAL-11** There: ← → the previous and the next, Space the slideshow, I the details, Intro the application of the photo, Esc or F11 back; zoom, moving and turning as in PRV-62 to 66. No key reaches the folder under it.
+- **GAL-12** Over the photo, while the mouse moves and 2.5 s after: its place («3 / 120»), its name and the buttons. Then only the photo, with no pointer.
+- **GAL-13** Slideshow: `gallery/slideSeconds` (4) for each, counted once it is on screen; after the last, the first.
+- **GAL-14** Details (`gallery/details` remembers it): PRO-20 to 24. «Abrir en el mapa» opens openstreetmap.org in the browser; until it is pressed nothing goes to the network. Nothing in the gallery changes a photo.
+
 ### Disk usage (USE)
 
 All of it *(Lana)*.
@@ -1131,7 +1149,7 @@ Conventions: «panel» (pane) = a folder browser with its history, filter and se
 
 ### The six views
 
-- **PAN-30** [C] Order and value of `view/mode`: 0 Icons, 1 Compact, 2 List, 3 Detailed list, 4 Tree, 5 Columns. The mode belongs to each pane; choosing it also saves it as the default for new panes, without changing the other open ones.
+- **PAN-30** [C] Order and value of `view/mode`: 0 Icons, 1 Compact, 2 List, 3 Detailed list, 4 Tree, 5 Columns, 6 Gallery *(Lana, GAL-01)*. The mode belongs to each pane; choosing it also saves it as the default for new panes, without changing the other open ones.
 - **PAN-31** [C] **Global** zoom for all panes: icons 0–5 = 32, 48, 64, 96, 128, 192 px (default 2); the other five views 0–3 = 16, 22, 32, 48 px (default 1).
 - **PAN-32** [C] The font size of the views is `look/viewFontPt`; 0 = the system's.
 - **PAN-33** [C] **Icons**: centred grid, readjusted to the width. Cell: width max(icon+60, 128), height icon + 3 lines + 22. Icon sitting at the bottom of its box; name centred up to 3 lines, broken at a word or at any character, and the last one elided in the **middle**. Item width: min(max(icon, text)+14, cell−6); height icon+14+lines.
@@ -1223,7 +1241,7 @@ Shortcuts work in the whole window and act on the active pane. A text field with
 | KEY-11 | Ctrl+P | Go to a folder | [C] |
 | KEY-12 | Ctrl+F | Open the filter and give it focus (does not close it) | [C] |
 | KEY-13 | Ctrl+H | Show or hide hidden files | [C] |
-| KEY-14 | Ctrl+1 … Ctrl+6 | Icons, Compact, List, Detailed list, Tree, Columns | [C] |
+| KEY-14 | Ctrl+1 … Ctrl+7 | Icons, Compact, List, Detailed list, Tree, Columns, Gallery *(Lana)* | [C] |
 | KEY-15 | Ctrl++ , Ctrl+= | Bigger icons | [C] |
 | KEY-16 | Ctrl+− | Smaller icons | [C] |
 | KEY-17 | F2 | Rename (batch if there are several) | [C] |
@@ -2389,7 +2407,7 @@ Portability: `[C]` common · `[L]` Linux/freedesktop · `[O]` Omarchy/Hyprland o
 
 | Group/key | Type | Default | Values | Effect |
 |---|---|---|---|---|
-| `view/mode` | integer | 0 | 0 icons, 1 compact, 2 list, 3 detailed, 4 tree, 5 columns | View of new panes; changes with Ctrl+1…6 |
+| `view/mode` | integer | 0 | 0 icons, 1 compact, 2 list, 3 detailed, 4 tree, 5 columns, 6 gallery *(Lana)* | View of new panes; changes with Ctrl+1…7 |
 | `view/iconZoom` | integer | 2 | 0–5 → 32, 48, 64, 96, 128, 192 px (clamped when used) | Size in the icon view |
 | `view/listZoom` | integer | 1 | 0–3 → 16, 22, 32, 48 px (clamped when used) | Size in the other views |
 | `view/showHidden` | boolean | false | | Show hidden (Ctrl+H) |

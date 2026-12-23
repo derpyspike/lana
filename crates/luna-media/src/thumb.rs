@@ -296,6 +296,15 @@ fn of_pdf(path: &Path, cancel: &Cancel) -> Result<Image, Why> {
     }
 }
 
+/// A picture file, `side` pixels at most on its longer side.
+fn image(path: &Path, side: u32) -> Result<Image, Why> {
+    match decode::load(path, side, side) {
+        Ok(l) => Ok(l.image),
+        Err(DecodeError::Unknown) => Err(Why::Unsupported),
+        Err(DecodeError::Failed(e)) => Err(Why::Failed(e)),
+    }
+}
+
 /// THB-17 to 25: makes the thumbnail of a file, 256 pixels at most on
 /// its longer side, never enlarged. `office_cache` is the user's cache
 /// folder, where the preview keeps the PDFs of office documents.
@@ -313,11 +322,7 @@ pub fn generate(path: &Path, mime: &str, office_cache: Option<&Path>, cancel: &C
         });
     }
     if mime.starts_with("image/") {
-        return match decode::load(path, cache::SIZE, cache::SIZE) {
-            Ok(l) => Ok(l.image),
-            Err(DecodeError::Unknown) => Err(Why::Unsupported),
-            Err(DecodeError::Failed(e)) => Err(Why::Failed(e)),
-        };
+        return image(path, cache::SIZE);
     }
     if mime == "application/pdf" {
         return of_pdf(path, cancel);
@@ -358,8 +363,15 @@ pub struct Job<'a> {
     /// The user's cache folder (`~/.cache`), for the PDFs of office
     /// documents; `None` not to look there.
     pub office_cache: Option<&'a Path>,
+    /// GAL-06: a picture of 512 pixels instead of 256, for the gallery.
+    /// Only for images; any other kind gets the usual one.
+    pub sharp: bool,
     pub cancel: &'a Cancel,
 }
+
+/// GAL-06: the longer side of a sharp thumbnail, that of the cache's
+/// «x-large» folder.
+pub const SHARP: u32 = 512;
 
 impl Job<'_> {
     /// THB-15: the job in its order: is it still wanted? → the cache on
@@ -375,9 +387,21 @@ impl Job<'_> {
         }
         let meta = std::fs::metadata(self.path).map_err(|e| Why::Failed(e.to_string()))?;
         let (mtime, size) = (mtime_of(&meta), meta.len());
+        let sharp = self.sharp && self.mime.starts_with("image/");
+        if sharp {
+            if let Some((image, _)) = cache::lookup_in(&["x-large"], self.cache, self.path, mtime) {
+                deliver(&image, Stage::Final);
+                return Ok(image);
+            }
+        }
         if let Some((image, _)) = cache::lookup(self.cache, self.path, mtime) {
-            deliver(&image, Stage::Final);
-            return Ok(image);
+            // Between the two sizes there are (128 and 256) it is the whole
+            // picture: nothing is ever enlarged.
+            if !sharp || (129..cache::SIZE).contains(&image.width.max(image.height)) {
+                deliver(&image, Stage::Final);
+                return Ok(image);
+            }
+            deliver(&image, Stage::Quick);
         }
         if cache::failed_before(self.cache, self.path, mtime) {
             return Err(Why::FailedBefore);
@@ -387,7 +411,11 @@ impl Job<'_> {
                 deliver(&quick, Stage::Quick);
             }
         }
-        let made = generate(self.path, self.mime, self.office_cache, self.cancel);
+        let made = if sharp {
+            image(self.path, SHARP)
+        } else {
+            generate(self.path, self.mime, self.office_cache, self.cancel)
+        };
         // Called off while it was being made: neither shown nor recorded.
         if self.cancel.cancelled() {
             return Err(Why::Cancelled);
@@ -396,7 +424,8 @@ impl Job<'_> {
             Ok(image) => {
                 deliver(&image, Stage::Final);
                 // Not being able to write it is no reason to hide it.
-                let _ = cache::store(self.cache, self.path, mtime, size, &image);
+                let kind = if image.width.max(image.height) > cache::SIZE { "x-large" } else { "large" };
+                let _ = cache::store_in(kind, self.cache, self.path, mtime, size, &image);
                 Ok(image)
             }
             Err(why) => {
@@ -419,6 +448,7 @@ pub fn thumbnail(path: &Path, mime: &str, cache: &Path, cancel: &Cancel) -> Resu
         mime,
         cache,
         office_cache: None,
+        sharp: false,
         cancel,
     };
     job.run(&|| true, &mut |_, _| {})
@@ -551,6 +581,7 @@ mod tests {
             mime: "image/png",
             cache: &cache,
             office_cache: None,
+            sharp: false,
             cancel: &cancel,
         };
         let mut delivered = 0;
@@ -667,6 +698,7 @@ mod tests {
             mime: "image/jpeg",
             cache: &cache,
             office_cache: None,
+            sharp: false,
             cancel: &cancel,
         };
         let stored = cache::file_for(&cache, "large", &file);
@@ -688,6 +720,7 @@ mod tests {
             mime: "image/png",
             cache: &cache,
             office_cache: None,
+            sharp: false,
             cancel: &cancel,
         };
         let mut seen: Vec<Stage> = Vec::new();

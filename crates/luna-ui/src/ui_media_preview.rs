@@ -355,9 +355,10 @@ impl App {
         self.load_preview(ctx);
     }
 
-    pub(super) fn close_preview(&mut self) {
+    pub(super) fn close_preview(&mut self, ctx: &egui::Context) {
         self.ui_media.player.stop();
         self.ui_media.preview = None;
+        self.full_over_with(ctx);
         self.ui_media.requests.next(); // what is still coming is for nobody
     }
 
@@ -579,8 +580,9 @@ impl App {
 
     /// PRV-08: the keys of the preview, from whichever window has them.
     pub(super) fn preview_keys(&mut self, ctx: &egui::Context) {
-        // PRV-83: Ctrl+F and the Esc of its bar; while it is typed in, the
-        // keys are the box's.
+        self.full_keys(ctx); // GAL-11
+                             // PRV-83: Ctrl+F and the Esc of its bar; while it is typed in, the
+                             // keys are the box's.
         if self.ui_media_pdf_keys(ctx) || ctx.text_edit_focused() {
             return;
         }
@@ -626,6 +628,9 @@ impl App {
     /// PRV-03: «Vista previa», a window of its own.
     pub(super) fn preview_window(&mut self, ctx: &egui::Context) {
         let Some(p) = &self.ui_media.preview else { return };
+        if self.ui_media.full.is_some() {
+            return self.full_window(ctx);
+        }
         let builder = egui::ViewportBuilder::default()
             .with_title(self.t("Vista previa"))
             .with_inner_size([p.size.0, p.size.1])
@@ -653,6 +658,18 @@ impl App {
                 .frame(egui::Frame::NONE.fill(bg).inner_margin(margin))
                 .show(ui, |ui| self.preview_ui(ui, ctx.content_rect().size()));
         });
+    }
+
+    /// GAL-10: the photo over everything in Lana's own window, which has the
+    /// whole screen meanwhile. (A window of its own came up full screen and
+    /// was not drawn again: seen in sway.)
+    fn full_window(&mut self, ctx: &egui::Context) {
+        let all = ctx.content_rect();
+        egui::Area::new(egui::Id::unique("foto-entera"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(all.min)
+            .constrain(false)
+            .show(ctx, |ui| self.full_ui(ui, all.size()));
     }
 
     /// PRV-04: name, dimmed line, content, player, data and help, from top

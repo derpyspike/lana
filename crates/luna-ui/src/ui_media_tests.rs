@@ -12,15 +12,15 @@ use luna_media::markdown::Block;
 use luna_media::preview::Kind;
 use luna_media::zoom;
 
-struct Window {
-    h: Harness<'static, Option<App>>,
+pub(super) struct Window {
+    pub(super) h: Harness<'static, Option<App>>,
     base: PathBuf,
-    dir: PathBuf,
+    pub(super) dir: PathBuf,
 }
 
 /// A window on a new folder with these files in it. `settings` is added to
 /// its settings file; `mode` is `view/mode`.
-fn window(test: &str, mode: i64, settings: &str, files: &[(&str, Vec<u8>)]) -> Window {
+pub(super) fn window(test: &str, mode: i64, settings: &str, files: &[(&str, Vec<u8>)]) -> Window {
     let base = std::env::temp_dir().join(format!("luna-rs-media-{test}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     std::fs::create_dir_all(base.join("carpeta")).unwrap();
@@ -52,15 +52,15 @@ fn window(test: &str, mode: i64, settings: &str, files: &[(&str, Vec<u8>)]) -> W
 }
 
 impl Window {
-    fn app(&self) -> &App {
+    pub(super) fn app(&self) -> &App {
         self.h.state().as_ref().expect("the first frame makes the window")
     }
 
-    fn app_mut(&mut self) -> &mut App {
+    pub(super) fn app_mut(&mut self) -> &mut App {
         self.h.state_mut().as_mut().expect("the first frame makes the window")
     }
 
-    fn until(&mut self, what: &str, done: impl Fn(&App) -> bool) {
+    pub(super) fn until(&mut self, what: &str, done: impl Fn(&App) -> bool) {
         let end = Instant::now() + Duration::from_secs(10);
         loop {
             self.h.step();
@@ -73,13 +73,13 @@ impl Window {
         self.h.step();
     }
 
-    fn key(&mut self, key: Key) {
+    pub(super) fn key(&mut self, key: Key) {
         self.h.key_press(key);
         self.h.step();
         self.h.step();
     }
 
-    fn select(&mut self, names: &[&str]) {
+    pub(super) fn select(&mut self, names: &[&str]) {
         let paths: Vec<PathBuf> = names.iter().map(|n| self.dir.join(n)).collect();
         let app = self.app_mut();
         let shown = app.shown.clone();
@@ -91,11 +91,11 @@ impl Window {
         self.h.step();
     }
 
-    fn preview(&self) -> Option<&preview::Preview> {
+    pub(super) fn preview(&self) -> Option<&preview::Preview> {
         self.app().ui_media.preview.as_ref()
     }
 
-    fn act(&mut self, act: Act) {
+    pub(super) fn act(&mut self, act: Act) {
         self.app_mut().acts.push(super::super::Act::UiMedia(act));
         self.h.step();
     }
@@ -107,7 +107,7 @@ impl Drop for Window {
     }
 }
 
-fn png(w: u32, h: u32) -> Vec<u8> {
+pub(super) fn png(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbImage::from_fn(w, h, |x, _| if x < w / 2 { image::Rgb([255, 0, 0]) } else { image::Rgb([0, 0, 255]) });
     let mut out = std::io::Cursor::new(Vec::new());
     image::DynamicImage::ImageRgb8(img).write_to(&mut out, image::ImageFormat::Png).unwrap();

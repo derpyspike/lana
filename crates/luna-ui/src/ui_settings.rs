@@ -31,7 +31,7 @@ const SHORTCUTS: [(&str, &str); 23] = [
     ("Ctrl+Tab", "Siguiente pestaña"),
     ("F3 / F6", "Vista dividida / cambiar de panel"),
     ("F9", "Barra lateral"),
-    ("Ctrl+1 … Ctrl+6", "Iconos, compacta, lista, detallada, árbol, columnas"),
+    ("Ctrl+1 … Ctrl+7", "Iconos, compacta, lista, detallada, árbol, columnas, galería"),
     ("Ctrl + rueda, Ctrl+/−", "Tamaño de los iconos"),
     ("Ctrl+H", "Mostrar ocultos"),
     ("F2", "Renombrar (en lote si hay varios)"),
@@ -434,7 +434,7 @@ impl App {
                 ui,
                 "view/mode",
                 "Vista predeterminada:",
-                &["Iconos", "Compacta", "Lista", "Lista detallada", "Árbol", "Columnas"],
+                &["Iconos", "Compacta", "Lista", "Lista detallada", "Árbol", "Columnas", "Galería"],
             );
             app.choice(
                 ui,
