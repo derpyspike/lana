@@ -999,7 +999,7 @@ impl App {
         let label = self.menu_text(self.t("Etiqueta"));
         let mut chosen = None;
         let resp = ui.menu_button(label, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
+            self.menu_size(ui);
             for colour in Colour::ALL {
                 if self.ui_places_dot_row(ui, colour, common == Some(colour)) {
                     chosen = Some(Act::Tag(Some(colour)));
@@ -1040,7 +1040,7 @@ impl App {
         let label = self.menu_text(self.t("Agrupar por"));
         let mut chosen = None;
         ui.menu_button(label, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
+            self.menu_size(ui);
             for by in [GroupBy::Nothing, GroupBy::Kind, GroupBy::Date] {
                 if self.menu_row(ui, if by == now { "check" } else { "" }, by.name(self.lang), "", true) {
                     chosen = Some(by);
@@ -1559,8 +1559,7 @@ impl App {
             }
         }
         egui::Popup::context_menu(row).show(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            ui.set_min_width(240.0);
+            self.menu_size(ui);
             let mut more = false;
             if let Some(path) = path {
                 if self.menu_row(ui, "open", self.t("Abrir"), "", true) {

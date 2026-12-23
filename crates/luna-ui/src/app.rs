@@ -2593,6 +2593,17 @@ impl App {
         28f32.max((self.ui_text() * 1.7).round())
     }
 
+    /// How wide a menu is. Its rows take the width there is: unbounded
+    /// (the toolkit gives 600), a submenu found no room beside its menu and
+    /// was put below its row, over the menu's other rows, where a click
+    /// meant for one of them did what the submenu said. A longer row still
+    /// makes it wider.
+    pub(super) fn menu_size(&self, ui: &mut egui::Ui) {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        ui.set_min_width(250.0);
+        ui.set_max_width(340f32.max(self.ui_text() * 25.0));
+    }
+
     fn menu_row(&self, ui: &mut egui::Ui, icon: &str, text: &str, shortcut: &str, enabled: bool) -> bool {
         let paint = |p: &Painter, rect: Rect, fg: Color32| {
             if !icon.is_empty() {
@@ -2610,8 +2621,12 @@ impl App {
     }
 
     fn menu_row_painted(&self, ui: &mut egui::Ui, icon: &dyn Fn(&Painter, Rect, Color32), text: &str, shortcut: &str, enabled: bool) -> bool {
+        // Icon, name, a gap, the keys and the margin.
+        let width = |s: &str| self.galley(ui.painter(), s, self.ui_text(), Color32::WHITE, PLAIN).size().x;
+        let keys = if shortcut.is_empty() { 0.0 } else { 20.0 + width(&self.keys_text(shortcut)) };
+        let needed = 32.0 + width(text) + keys + 10.0;
         let (rect, resp) = ui.allocate_exact_size(
-            vec2(ui.available_width().max(250.0), self.menu_row_h()),
+            vec2(ui.available_width().max(250.0).max(needed), self.menu_row_h()),
             if enabled { Sense::click() } else { Sense::hover() },
         );
         let t = &self.theme;
@@ -3691,7 +3706,7 @@ impl App {
         // MNU-41, the part of it there is.
         let popup = self.key_menu_popup(egui::Popup::context_menu(&empty), None, empty.rect);
         let shown = popup.show(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
+            self.menu_size(ui);
             if self.ui_places_trash_folder_menu(ui) || self.ui_admin_folder_menu(ui) {
                 return; // OPS-80: in the trash, only «Vaciar papelera»; ADM-22
             }
@@ -3808,7 +3823,7 @@ impl App {
         }
         let popup = self.key_menu_popup(egui::Popup::context_menu(resp), Some(&e.path), resp.rect);
         let shown = popup.show(|ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
+            self.menu_size(ui);
             if self.ui_places_trash_item_menu(ui) || self.ui_admin_item_menu(ui, e) {
                 return; // OPS-80: what the trash's items offer; OPS-82
             }

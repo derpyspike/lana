@@ -325,6 +325,27 @@ fn git_21_22_the_page_of_a_file_on_the_site_of_each_remote() {
     assert_eq!(w.app().ui_tools.git.web_opened.len(), 3);
 }
 
+/// A submenu opens beside its menu: over it, a click meant for a row of the
+/// menu did what the submenu said.
+#[test]
+fn mnu_a_submenu_does_not_cover_its_menu() {
+    let (mut w, _) = window_in_repo("submenu-al-lado");
+    w.until_git();
+    w.h.get_by_label("a.txt").click_secondary();
+    w.h.step();
+    w.h.step();
+    w.press(Role::Button, "Git");
+    w.until("git's menu", |a| a.ui_tools.git.menu.as_ref().is_some_and(|m| m.1.is_some()));
+    for _ in 0..4 {
+        w.h.step();
+    }
+    let rect = |w: &Window, label: &str| w.h.get_by_role_and_label(Role::MenuItem, label).rect();
+    let (cut, history) = (rect(&w, "Cortar"), rect(&w, "Historial…"));
+    assert!(cut.width() < 350.0 && history.width() < 350.0, "{cut:?} {history:?}");
+    let apart = history.min.x >= cut.max.x || history.max.x <= cut.min.x;
+    assert!(apart, "{cut:?} {history:?}");
+}
+
 #[test]
 fn git_16_the_commit_dialog_commits_what_is_ticked() {
     let (mut w, repo) = window_in_repo("git-commit");

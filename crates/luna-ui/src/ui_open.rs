@@ -547,13 +547,7 @@ impl App {
         p.add(egui::containers::menu::SubMenuButton::arrow_shape(arrow, c(t.fg_dim)));
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, true, text));
         egui::containers::menu::SubMenu::new().show(ui, &resp, |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
-            // Its rows take the width there is: unbounded, the submenu came
-            // out as wide as the menu, found no room beside it and was put
-            // below its row, over the menu's own rows, where it then stayed
-            // open (the pointer was over it, not over the menu).
-            ui.set_min_width(250.0);
-            ui.set_max_width(340.0);
+            self.menu_size(ui);
             content(self, ui)
         });
     }

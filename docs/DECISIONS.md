@@ -373,3 +373,7 @@ looked over and corrected.
   Codeberg and Bitbucket are known; the others are asked for once.
 - **The branch of the page is one the remote has** (GIT-21): a branch never
   sent would give a page that does not exist, so then it is the remote's own.
+- **Every menu has one width rule** (`App::menu_size`: 250 to 340 px, wider
+  for a longer row). At the toolkit's 600 px a submenu had no room beside its
+  menu and opened over its other rows: in the headless window a click meant
+  for «Abrir en la web» made «Nueva rama…» ask for trust.

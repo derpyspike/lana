@@ -568,7 +568,7 @@ impl App {
     fn tools_submenu(&mut self, ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut App, &mut egui::Ui)) {
         ui.spacing_mut().button_padding = vec2(10.0, 6.0);
         ui.menu_button(self.menu_text(label), |ui| {
-            ui.spacing_mut().item_spacing.y = 0.0;
+            self.menu_size(ui);
             add(self, ui)
         });
     }
