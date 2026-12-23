@@ -109,6 +109,7 @@ impl App {
 
     /// PRV-12 for the pane: its own request, on a thread; never a song.
     fn load_pane(&mut self, ctx: &egui::Context) {
+        let bring = self.ui_paper_bring();
         let folders = self.media_folders();
         let (programs, lang) = (self.programs(), self.lang);
         let request = self.ui_media.pane_requests.next();
@@ -126,7 +127,10 @@ impl App {
         };
         let (path, mime) = (p.entry.path.clone(), mime_of(&p.entry));
         let requests = self.ui_media.pane_requests.clone();
-        std::thread::spawn(move || load.file(&path, mime, folders.map(|f| f.user), &requests));
+        std::thread::spawn(move || {
+            let _ = bring.bring(&path); // PLX-05: a document not here yet
+            load.file(&path, mime, folders.map(|f| f.user), &requests);
+        });
     }
 
     /// PRV-73: name, dimmed line, the content and its data; with nothing

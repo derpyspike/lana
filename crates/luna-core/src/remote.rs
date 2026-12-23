@@ -167,7 +167,7 @@ pub fn decode(s: &str) -> String {
 }
 
 /// What may not go as it is in a part of an address.
-fn encode(s: &str, keep: &str) -> String {
+pub(crate) fn encode(s: &str, keep: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         if c.is_ascii_alphanumeric() || "-._~!$&'()*+,;=".contains(c) || keep.contains(c) || !c.is_ascii() {

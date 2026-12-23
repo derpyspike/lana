@@ -320,6 +320,7 @@ enum Act {
     UiOpen(ui_open::Act),
     UiPlaces(ui_places::Act),
     UiSync(ui_sync::Act),
+    UiPaper(ui_paper::Act),
     UiSearch(ui_search::Act),
     UiMedia(ui_media::Act),
     UiTools(ui_tools::Act),
@@ -596,6 +597,7 @@ pub struct App {
     ui_settings: ui_settings::State,
     ui_open: ui_open::State,
     ui_sync: ui_sync::State,
+    ui_paper: ui_paper::State,
     ui_places: ui_places::State,
     ui_search: ui_search::State,
     ui_media: ui_media::State,
@@ -792,6 +794,7 @@ impl App {
             ui_settings: Default::default(),
             ui_open: Default::default(),
             ui_sync: Default::default(),
+            ui_paper: Default::default(),
             ui_places: Default::default(),
             ui_search: Default::default(),
             ui_media: Default::default(),
@@ -978,7 +981,7 @@ impl App {
     fn request(&mut self, ctx: &egui::Context) {
         self.generation += 1;
         let path = self.path.clone();
-        if self.ui_places_request(ctx, &path) || self.ui_admin_request(ctx, &path) {
+        if self.ui_paper_request(ctx, &path) || self.ui_places_request(ctx, &path) || self.ui_admin_request(ctx, &path) {
             return; // a virtual place, the trash, or root's folder
         }
         self.free = luna_platform::free_space(&path);
@@ -1221,6 +1224,8 @@ impl App {
     fn go_up(&mut self, ctx: &egui::Context) {
         let up = if let Some(up) = self.ui_admin_up() {
             up // PAN-04: in root's folders
+        } else if self.ui_paper_here() {
+            self.ui_paper_up()
         } else if self.ui_places_up_home() {
             self.home.clone()
         } else {
@@ -1508,6 +1513,7 @@ impl App {
     fn run_acts(&mut self, ctx: &egui::Context) {
         for act in std::mem::take(&mut self.acts) {
             let Some(act) = self.ui_admin_take(ctx, act) else { continue }; // ADM-21 to 31
+            let Some(act) = self.ui_paper_take(ctx, act) else { continue }; // PLX-06, PLX-09
             match act {
                 Act::Open(e) if self.ui_media_gallery_opens(&e) => {} // GAL-10
                 Act::Open(e) => {
@@ -1580,6 +1586,7 @@ impl App {
                 Act::UiOpen(act) => self.ui_open_act(ctx, act),
                 Act::UiPlaces(act) => self.ui_places_act(ctx, act),
                 Act::UiSync(act) => self.ui_sync_act(ctx, act),
+                Act::UiPaper(act) => self.ui_paper_act(ctx, act),
                 Act::UiSearch(act) => self.ui_search_act(ctx, act),
                 Act::UiMedia(act) => self.ui_media_act(ctx, act),
                 Act::UiTools(act) => self.ui_tools_act(ctx, act),
@@ -1781,6 +1788,7 @@ impl App {
             }
         }
         self.ui_places_job_over(request, &out);
+        self.ui_paper_job_over(&out);
         // A cut is forgotten only for what did move; when all of it did, a
         // system clipboard still holding it is emptied, so another paste
         // here or elsewhere does not try to move it again (OPS-52).
@@ -1904,7 +1912,7 @@ impl App {
             if let Some((folder, _)) = &target {
                 self.dropped(ctx, dropped, folder.clone(), modifiers);
             }
-        } else if !dropped.is_empty() && !self.ui_places_no_new() && self.error.is_none() {
+        } else if !dropped.is_empty() && (!self.ui_places_no_new() || self.ui_paper_here()) && self.error.is_none() {
             let folder = target.as_ref().map_or_else(|| self.path.clone(), |t| t.0.clone());
             // What is already in that folder stays as it is, as in DND-03.
             let new: Vec<PathBuf> = dropped.into_iter().filter(|p| p.parent() != Some(folder.as_path()) && *p != folder).collect();
@@ -1950,6 +1958,9 @@ impl App {
         }
         if self.ui_admin_dropped(ctx, &paths, &folder, modifiers) {
             return; // OPS-54: root's files are copied, or moved with Shift
+        }
+        if self.ui_paper_dropped(ctx, &paths, &folder) {
+            return; // PLX-06, PLX-07
         }
         if self.ui_places_dropped(&paths, &folder) {
             return; // on Destacados, a tag, Recientes or the bookmarks
@@ -2376,6 +2387,7 @@ impl App {
             || self.ui_media_keys(ctx)
             || self.ui_tools_keys(ctx)
             || self.ui_remote_keys(ctx)
+            || self.ui_paper_keys()
         {
             return;
         }
@@ -3606,6 +3618,7 @@ impl App {
             self.ui_places_sidebar(ui, &mut target, &mut dropping);
 
             self.ui_remote_sidebar(ui, &mut target); // «Red» (ui_remote.rs)
+            self.ui_paper_sidebar(ui, &mut target);
             self.ui_places_side_rest(ui, &mut dropping);
         });
         if dropping.is_some() {
@@ -3708,6 +3721,7 @@ impl App {
             self.ui_search_bar(ui); // PAN-60
         }
         self.ui_places_bar(ui); // VIRT-18
+        self.ui_paper_bar(ui); // PLX-10
         self.ui_media_gallery_bar(ui); // GAL-02
         if let Some(message) = self.central_message() {
             let area = ui.available_rect_before_wrap();
@@ -3745,14 +3759,14 @@ impl App {
             .dragging
             .as_ref()
             .is_some_and(|d| d.iter().any(|p| p.parent() != Some(self.path.as_path())));
-        if from_elsewhere && empty.contains_pointer() && !self.ui_places_no_new() {
+        if from_elsewhere && empty.contains_pointer() && (!self.ui_places_no_new() || self.ui_paper_here()) {
             self.drop_target = Some((self.path.clone(), empty.rect));
         }
         // MNU-41, the part of it there is.
         let popup = self.key_menu_popup(egui::Popup::context_menu(&empty), None, empty.rect);
         let shown = popup.show(|ui| {
             self.menu_size(ui);
-            if self.ui_places_trash_folder_menu(ui) || self.ui_admin_folder_menu(ui) {
+            if self.ui_places_trash_folder_menu(ui) || self.ui_paper_folder_menu(ui) || self.ui_admin_folder_menu(ui) {
                 return; // OPS-80: in the trash, only «Vaciar papelera»; ADM-22
             }
             self.undo_rows(ui);
@@ -3765,7 +3779,8 @@ impl App {
                 self.acts.push(Act::NewFile);
             }
             let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
-            if self.menu_row(ui, "paste", self.t("Pegar"), "Ctrl+V", here && files) {
+            let paper = self.ui_paper_here();
+            if self.menu_row(ui, "paste", self.t("Pegar"), "Ctrl+V", (here || paper) && files) {
                 self.acts.push(Act::Paste);
             }
             self.menu_line(ui);
@@ -3857,7 +3872,9 @@ impl App {
             let paths: Vec<PathBuf> = self.selection.entries(shown).map(|e| e.path.clone()).collect();
             // DND-01: out to the system where it can be, so that it can be
             // let go on other programs too.
-            self.system_drag = self.dnd.as_ref().is_some_and(|dnd| dnd.start_drag(&paths));
+            // PLX-06: not out while a document is not here yet.
+            let here = self.ui_paper_missing(&paths).is_empty() && !paths.iter().any(|p| Self::ui_paper_is_place(p));
+            self.system_drag = here && self.dnd.as_ref().is_some_and(|dnd| dnd.start_drag(&paths));
             self.let_go = self.system_drag;
             self.dragging = Some(paths);
         }
@@ -3877,7 +3894,7 @@ impl App {
         let popup = self.key_menu_popup(egui::Popup::context_menu(resp), Some(&e.path), resp.rect);
         let shown = popup.show(|ui| {
             self.menu_size(ui);
-            if self.ui_places_trash_item_menu(ui) || self.ui_admin_item_menu(ui, e) {
+            if self.ui_places_trash_item_menu(ui) || self.ui_paper_item_menu(ui) || self.ui_admin_item_menu(ui, e) {
                 return; // OPS-80: what the trash's items offer; OPS-82
             }
             let one = self.selection.len() == 1;
@@ -3898,13 +3915,14 @@ impl App {
             self.ui_admin_item_rows(ui, e);
             self.ui_tools_item_open_rows(ui, e);
             self.menu_line(ui);
-            if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", !self.in_trash()) {
+            let ours = !self.ui_paper_here(); // PLX-09
+            if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", ours && !self.in_trash()) {
                 self.acts.push(Act::Cut);
             }
             if self.menu_row(ui, "copy", self.t("Copiar"), "Ctrl+C", true) {
                 self.acts.push(Act::Copy);
             }
-            let folder = one && e.is_dir && !self.in_trash();
+            let folder = one && ours && e.is_dir && !self.in_trash();
             let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
             if folder && self.menu_row(ui, "paste", self.t("Pegar dentro"), "", files) {
                 self.acts.push(Act::PasteInto);
@@ -3919,13 +3937,13 @@ impl App {
             self.menu_line(ui);
             // MNU-22: several at once, in batch (REN-01).
             let rename = if one { "Renombrar…" } else { "Renombrar en lote…" };
-            if self.menu_row(ui, "edit", self.t(rename), "F2", !self.in_trash()) {
+            if self.menu_row(ui, "edit", self.t(rename), "F2", ours && !self.in_trash()) {
                 self.acts.push(Act::Rename);
             }
-            if self.menu_row(ui, "trash", self.t("Mover a la papelera"), "Supr", true) {
+            if self.menu_row(ui, "trash", self.t("Mover a la papelera"), "Supr", ours) {
                 self.acts.push(Act::TrashSelected);
             }
-            if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", true) {
+            if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", ours) {
                 self.acts.push(Act::DeleteForGood);
             }
             // MNU-23 to 28.
@@ -4602,6 +4620,7 @@ impl App {
         self.ui_settings_poll(&ctx);
         self.ui_open_poll(&ctx);
         self.ui_sync_poll(&ctx);
+        self.ui_paper_poll(&ctx);
         self.ui_places_poll(&ctx);
         self.ui_search_poll(&ctx);
         self.ui_media_poll(&ctx);
@@ -4766,6 +4785,7 @@ impl App {
         self.ui_media_windows(&ctx);
         self.ui_tools_windows(&ctx);
         self.ui_remote_windows(&ctx);
+        self.ui_paper_windows(&ctx);
         self.ui_admin_windows(&ctx);
 
         // An edit whose row is no longer drawn has no field to end it.
@@ -4788,6 +4808,8 @@ mod ui_look;
 mod ui_media;
 #[path = "ui_open.rs"]
 mod ui_open;
+#[path = "ui_paper.rs"]
+mod ui_paper;
 #[path = "ui_places.rs"]
 mod ui_places;
 #[path = "ui_remote.rs"]

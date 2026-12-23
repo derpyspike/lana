@@ -897,6 +897,19 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 - **SYN-12** «Conflictos (N)» in the sidebar while there are any (`conflicts:///`): each copy and the current version of the file.
 - **SYN-13** On a copy, «Quedarse con esta versión» (the current one goes to the trash and the copy takes its name: two steps of undo) and, on one or more, «Quedarse con la actual» (the copies go to the trash; off when there is no current one).
 
+### Paperless-ngx *(Lana)*
+
+- **PLX-01** «Paperless-ngx…» in «Conectar con un servidor» (or going to `paperless:///`): address and API token. With no scheme, `https://`; no user nor question in it. Over plain `http://` to another computer a yellow line says that the token can be read. The token is tried first; then the address goes to `paperless/address` and the token to the system's keyring (org.freedesktop.secrets), never to a file. With no keyring it lasts until Lana closes, and Lana says so.
+- **PLX-02** Places: `paperless:///`, `/inbox`, `/all`, `/tags`, `/correspondents`, `/document_types`, each of these `/N`, and `/search/TEXT`. «Up» follows them; from the top, the home folder. «Paperless» under «Red» once connected.
+- **PLX-03** Listed on a thread, 250 at a time and 5000 at most, by the server's own numbers of page. The Type column has the document's type, and the date is the document's.
+- **PLX-04** Icons are the pictures the server has, asked for as they come in sight, one at a time.
+- **PLX-05** A document is brought when it is needed, to `~/.cache/lana/paperless` (only its owner may enter): the archived PDF where there is one, named by its title made safe as a file name. It is read-only, brought again when it changes in the server, and taken away after a week without use.
+- **PLX-06** Opening, copying, sending with Taildrop and its properties wait for the documents; up to 5 selected are brought ahead, so that they can be dragged to other programs. To a folder they are always copied, never moved, and the copy can be written.
+- **PLX-07** Files let go or pasted there are sent, after asking; on a tag, with that tag. Lana waits until Paperless has read them and tells what it did not accept.
+- **PLX-08** Certificates are always checked, against the system's list. No redirection is followed: the token goes to no other address, and is in no message.
+- **PLX-09** Nothing is deleted, renamed or changed in the server: its menus have only what can be done.
+- **PLX-10** A field over the view searches with Paperless's own search.
+
 ### Batch rename (REN)
 
 - **REN-01** [C] F2 with several selected. Dialog 720×560, title «Renombrar %1 elementos». At the top «Cambiar:» with four modes: «Buscar y reemplazar» (Find and replace), «Plantilla y numeración» (Template and numbering), «Añadir texto» (Add text), «Mayúsculas y minúsculas» (Upper and lower case). Checkbox «No tocar la extensión» (Do not touch the extension) (checked). Preview «Nombre actual» / «Nombre nuevo». Buttons «Renombrar» (default) and Cancel. Initial focus on «Buscar:».

@@ -229,7 +229,7 @@ hang from «Ajustes» in the menu meanwhile).
 Tests are named after the requirement they check (`mod_40_order_in_spanish`).
 
 ```sh
-cargo test          # 823 tests (a few more, which use the real trash and clipboard or a niri of their own, only with `-- --ignored`)
+cargo test          # 831 tests (a few more, which use the real trash and clipboard or a niri of their own, only with `-- --ignored`)
 cargo run           # opens Lana in your home folder
 ```
 

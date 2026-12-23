@@ -399,3 +399,10 @@ looked over and corrected.
 - **A merged folder keeps its own permissions, and a half copy can be undone**
   (OPS-12, OPS-13): Luna gives the folder that was there the permissions of
   the source, and records nothing of a folder that did not go in full.
+- **TLS with rustls and `aws-lc-rs`** for Paperless-ngx: `ring` is deprecated
+  in rustls 0.23.48. It brings a C library (AWS-LC), built with Lana. The
+  certificates are the system's own, so that a private authority works.
+- **The keyring by D-Bus, with the zbus already there** (`secrets.rs`): no
+  crate more. The secret goes in the clear over the user's own session bus.
+- **Documents of Paperless are files in a cache, read-only** (PLX-05): other
+  programs need a file, and what is written in it would never reach the server.

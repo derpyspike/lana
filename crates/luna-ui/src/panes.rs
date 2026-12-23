@@ -538,7 +538,7 @@ impl App {
             .list("session/tabs")
             .into_iter()
             .map(PathBuf::from)
-            .filter(|p| p.is_dir() || luna_core::virt::Virtual::parse(&p.to_string_lossy()).is_some())
+            .filter(|p| p.is_dir() || Self::ui_paper_is_place(p) || luna_core::virt::Virtual::parse(&p.to_string_lossy()).is_some())
             .collect();
         let Some((first, rest)) = folders.split_first() else { return };
         if *first != self.path {

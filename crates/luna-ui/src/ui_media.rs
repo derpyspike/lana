@@ -713,6 +713,9 @@ impl App {
         if e.is_dir || e.broken {
             return false;
         }
+        if let Some(painted) = self.ui_paper_icon(p, rect, e, paint) {
+            return painted; // PLX-04: the server's own picture
+        }
         let o = self.ui_media.options;
         let size = e.size.unwrap_or(0);
         // REM-19: no thumbnails on a server. (Administrator places do not

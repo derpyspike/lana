@@ -384,6 +384,7 @@ impl App {
 
     /// PRV-12, PRV-13: a new request for the item shown, on a thread.
     fn load_preview(&mut self, ctx: &egui::Context) {
+        let bring = self.ui_paper_bring();
         let folders = self.media_folders();
         let (programs, lang, audio) = (self.programs(), self.lang, self.settings.bool("behavior/previewAudio", true));
         self.ui_media_choose_sound(ctx);
@@ -407,7 +408,10 @@ impl App {
             self.ui_media.player.start(&path);
         }
         let requests = self.ui_media.requests.clone();
-        std::thread::spawn(move || load.file(&path, mime, folders.map(|f| f.user), &requests));
+        std::thread::spawn(move || {
+            let _ = bring.bring(&path); // PLX-05: a document not here yet
+            load.file(&path, mime, folders.map(|f| f.user), &requests);
+        });
     }
 
     /// PRV-08, PRV-19: the page before or after; on a text or a tree, a

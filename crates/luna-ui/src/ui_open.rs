@@ -154,6 +154,14 @@ pub(super) enum Act {
     Choose { copy: bool, sources: Vec<PathBuf> },
 }
 
+impl Act {
+    /// PLX-09: what only reads the files it is given.
+    pub(super) fn for_documents(&self) -> bool {
+        use Act::*;
+        matches!(self, OpenWith { .. } | OtherApp { .. } | Workspace { .. } | TaildropOpen(_) | Properties(_))
+    }
+}
+
 impl App {
     /// At the end of the frame, for each act asked for.
     pub(super) fn ui_open_act(&mut self, ctx: &egui::Context, act: Act) {

@@ -146,6 +146,14 @@ pub(super) enum Act {
     Section(&'static str),
 }
 
+impl Act {
+    /// PLX-09: those of the sidebar and of the view, not of its items.
+    pub(super) fn for_paperless(&self) -> bool {
+        use Act::*;
+        !matches!(self, Tag(_) | Star(_) | OpenLocation(_) | AddBookmark(_) | Restore)
+    }
+}
+
 /// What a row of the sidebar is, for its menu (SID-25).
 #[derive(Clone, PartialEq)]
 enum Row {
@@ -341,6 +349,9 @@ impl App {
     /// MNU-18 to 20: «Abrir la carpeta que lo contiene», «Destacar» and
     /// «Etiqueta ▸».
     pub(super) fn ui_places_item_marks(&mut self, ui: &mut egui::Ui, e: &Entry) {
+        if self.ui_paper_here() {
+            return; // its own tags are the server's
+        }
         // The view is being drawn: `shown` is not at hand, the selection is.
         let mut paths: Vec<PathBuf> = self.selection.paths().cloned().collect();
         paths.sort();
@@ -546,7 +557,7 @@ impl App {
     }
 
     pub(super) fn ui_places_virtual_here(&self) -> bool {
-        self.ui_places_virtual().is_some()
+        self.ui_places_virtual().is_some() || self.ui_paper_here()
     }
 
     /// The panel shows the trash itself (not a folder inside it).
@@ -570,6 +581,9 @@ impl App {
         if self.trash.as_deref() == Some(path) {
             return Some(self.t("Papelera").to_string());
         }
+        if let Some(name) = self.ui_paper_name(path) {
+            return Some(name);
+        }
         Virtual::parse(&path.to_string_lossy()).map(|v| v.name(self.lang).to_string())
     }
 
@@ -582,6 +596,7 @@ impl App {
             Some(Virtual::Starred) => Some("star"),
             Some(Virtual::Conflicts) => Some("refresh"),
             Some(Virtual::Tag(_)) => None,
+            None if self.ui_paper_here() => Some("documents"),
             None => Some("trash"),
         };
         Some(Crumb {
@@ -597,6 +612,10 @@ impl App {
             if let Some(trash) = self.trash.clone() {
                 self.go(ctx, trash);
             }
+            return true;
+        }
+        if Self::ui_paper_is_place(Path::new(typed)) {
+            self.go(ctx, PathBuf::from(typed));
             return true;
         }
         match Virtual::parse(typed) {
@@ -684,6 +703,9 @@ impl App {
     /// VIRT-03: in a virtual place the Type column says where each item
     /// is; in the trash, where it came from (VIRT-20).
     pub(super) fn ui_places_type(&self, e: &Entry) -> Option<String> {
+        if self.ui_paper_here() {
+            return self.ui_paper_type(e);
+        }
         if self.ui_places_virtual_here() {
             return e.path.parent().map(|p| p.to_string_lossy().into_owned());
         }
@@ -703,7 +725,7 @@ impl App {
 
     /// VIRT-03: the Type column is «Ubicación» in a virtual place.
     pub(super) fn ui_places_col_title(&self, col: Col) -> &'static str {
-        if col == Col::Type && self.ui_places_virtual_here() {
+        if col == Col::Type && self.ui_places_virtual_here() && !self.ui_paper_here() {
             self.t("Ubicación")
         } else if col == Col::Type && self.ui_places_at_trash() {
             self.t("Ubicación original")

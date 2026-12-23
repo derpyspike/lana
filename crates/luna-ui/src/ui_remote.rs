@@ -532,6 +532,7 @@ impl App {
             )
         });
         let mut connect = enter;
+        let mut paper = false;
         let mut close = escape;
         let mut open = true;
         let user_hint = std::env::var("USER").unwrap_or_default();
@@ -653,10 +654,16 @@ impl App {
                     if ui.button(self.t("Conectar")).clicked() {
                         connect = true;
                     }
+                    if ui.button("Paperless-ngx…").clicked() {
+                        paper = true; // PLX-01
+                    }
                 });
             });
         d.fresh = d.fresh.saturating_sub(1);
-        if !open || close {
+        if paper {
+            self.acts.push(super::Act::UiPaper(super::ui_paper::Act::Dialog));
+        }
+        if !open || close || paper {
             return;
         }
         if connect && d.form.ready() {
@@ -879,7 +886,7 @@ impl App {
     /// A row of «Red», as the sidebar's other rows, with an eject button in
     /// its last 34 px when `eject`. Says also whether that was clicked.
     #[allow(clippy::too_many_arguments)]
-    fn ui_remote_row(&self, ui: &mut egui::Ui, symbolic: &str, drawing: &str, label: &str, here: bool, tip: &str, eject: bool) -> (Response, bool) {
+    pub(super) fn ui_remote_row(&self, ui: &mut egui::Ui, symbolic: &str, drawing: &str, label: &str, here: bool, tip: &str, eject: bool) -> (Response, bool) {
         let icon_px = luna_core::setkeys::int(&self.settings, "sidebar/iconSize") as f32;
         let row = (icon_px + [4.0, 10.0, 16.0][luna_core::setkeys::int(&self.settings, "sidebar/spacing").clamp(0, 2) as usize])
             .max((self.side_text() * 1.5).round());

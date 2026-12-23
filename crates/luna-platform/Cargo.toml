@@ -21,7 +21,9 @@ dirs = "6"
 open = "5"
 trash = "5"
 serde_json = "1"
-ureq = { version = "3.6", default-features = false }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+sha2 = "0.10"
 sysinfo = { version = "0.37", default-features = false, features = ["disk"] }
 # The integrated terminal's pty and shell (TER-05 to 08): a new session and
 # its controlling terminal need `unsafe`, which stays in that crate.
@@ -43,6 +45,7 @@ rustix = { version = "1", default-features = false, features = ["std", "process"
 # Rust; its blocking API on the tokio that is already among the crates
 # (fewer new ones than async-io).
 zbus = { version = "5.19", default-features = false, features = ["tokio", "blocking-api"], optional = true }
+serde = "1"
 
 [features]
 # CHO: `luna-rs --chooser` and the setting that turns it on (Linux only).

@@ -26,7 +26,7 @@ fn luna_actions_folder(config_home: &Path) -> PathBuf {
 
 /// A folder only its owner may enter. On Windows a folder below the user's
 /// own already is: it inherits an access list with nobody else in it.
-fn make_private(dir: &Path) -> std::io::Result<()> {
+pub(crate) fn make_private(dir: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     #[cfg(unix)]
     {
@@ -40,7 +40,7 @@ fn make_private(dir: &Path) -> std::io::Result<()> {
 
 /// A name nobody can guess, without a crate for it: the standard library
 /// seeds each of its hashers from the system's random numbers.
-fn random_name() -> String {
+pub(crate) fn random_name() -> String {
     use std::hash::{BuildHasher as _, Hasher as _};
     let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
     hasher.write_u32(std::process::id());
