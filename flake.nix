@@ -66,7 +66,9 @@
           };
           cargoLock.lockFile = ./Cargo.lock;
           nativeBuildInputs = [ pkgs.pkg-config pkgs.makeWrapper pkgs.rustPlatform.bindgenHook ];
-          buildInputs = windowLibs pkgs ++ soundLibs pkgs;
+          # aws-lc: the TLS of Paperless-ngx; the Rust hooks of nixpkgs ask for
+          # the system's instead of building the copy in aws-lc-sys.
+          buildInputs = windowLibs pkgs ++ soundLibs pkgs ++ [ pkgs.aws-lc ];
           # The tests of git make repositories of their own with it.
           nativeCheckInputs = [ pkgs.git ];
           preCheck = "export HOME=$TMPDIR";
