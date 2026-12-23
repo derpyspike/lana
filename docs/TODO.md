@@ -154,6 +154,6 @@ New things Lana does that Luna never did. In this order (DECISIONS, 2026-12-21).
 - [ ] Android: a Kotlin/Compose app that calls `luna-core` built for Android (option A, Jenny), as luna-android does for the C++ Luna; `luna-platform` gets an Android flavour for storage. Tried on a real phone
 - [ ] Syncthing: folders it syncs marked (in sync, syncing, conflict) from its REST API, and a «Conflictos» place with the `.sync-conflict` files
 - [x] «Abrir en Forgejo/GitHub» in the git menu (GIT-21, 22): the page of the file, or of the folder, on the site of each remote; a site known only by its ssh is asked for once. With no line: nothing in Lana points at one line of a file yet
-- [ ] Checksums: «Calcular SHA-256» (and others), and a `.sha256`, `.sha256sum` or `.sig` dropped on a file checks it
+- [x] Checksums (SUM-01 to 09): «Calcular SHA-256…» (and SHA-512, SHA-1, MD5, BLAKE2b), a field to compare with, save as a list; a `.sha256`, `.sha256sum`, `SHA256SUMS`… or `.sig`/`.asc` is checked from its menu or dropped on a file. Tested against the real sha256sum, sha512sum, sha1sum, md5sum, b2sum and gpg. Dropping only works inside one Lana window
 - [ ] Disk usage: a folder as a treemap or rings, measured on a thread with the walk that finds duplicates
 

@@ -7,6 +7,7 @@ pub mod actions;
 pub mod admin;
 pub mod archive;
 pub mod batch;
+pub mod checksum;
 pub mod chooser;
 pub mod compare;
 pub mod discovery;

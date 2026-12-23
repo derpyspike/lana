@@ -1803,6 +1803,16 @@ impl App {
         self.each_other(|app| app.refresh(ctx));
     }
 
+    /// What this window is dragging, also in the frame it lands: the system
+    /// tells «ended» with «dropped», and «ended» has already let go of
+    /// `dragging`.
+    fn own_drag(&self) -> Option<&[PathBuf]> {
+        match (&self.dragging, &self.landed) {
+            (Some(d), _) | (None, Some((d, _, true))) => Some(d),
+            _ => None,
+        }
+    }
+
     /// Could what is in the air be let go on this folder? Not on itself.
     fn takes_drop(&self, folder: &Path) -> bool {
         match &self.dragging {
@@ -1920,6 +1930,10 @@ impl App {
     /// DND-05, DND-06, DND-09: the keys held when letting go decide.
     fn dropped(&mut self, ctx: &egui::Context, paths: Vec<PathBuf>, folder: PathBuf, modifiers: egui::Modifiers) {
         let Some(first) = paths.first() else { return };
+        if folder.is_file() {
+            self.sums_dropped(ctx, &paths, &folder); // SUM-09: checked, never moved
+            return;
+        }
         if self.ui_admin_dropped(ctx, &paths, &folder, modifiers) {
             return; // OPS-54: root's files are copied, or moved with Shift
         }
@@ -3815,6 +3829,10 @@ impl App {
         // DND-02, DND-03: in its own view only a folder that is not being
         // dragged takes it.
         if e.is_dir && resp.contains_pointer() && self.takes_drop(&e.path) {
+            self.drop_target = Some((e.path.clone(), resp.rect));
+        }
+        // SUM-09: a list of checksums or a signature, on the file to check.
+        if !e.is_dir && resp.contains_pointer() && self.own_drag().is_some_and(|d| self.sums_takes(d, &e.path)) {
             self.drop_target = Some((e.path.clone(), resp.rect));
         }
         // The menu is for the selection; on an item outside it, for that one.

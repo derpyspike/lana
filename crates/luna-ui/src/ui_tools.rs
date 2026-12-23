@@ -23,6 +23,8 @@ use std::sync::Mutex;
 #[path = "ui_tools_git.rs"]
 mod git_part;
 pub(super) use git_part::GitAct;
+#[path = "ui_tools_sums.rs"]
+mod sums;
 
 #[cfg(test)]
 #[path = "ui_tools_tests.rs"]
@@ -184,6 +186,7 @@ pub(super) enum Done {
     Action(Option<String>),
     Compared(Vec<compare::Row>),
     Git(git_part::GitDone),
+    Sums(sums::SumDone),
 }
 
 /// «Comprimir…» (ARC-20).
@@ -271,6 +274,7 @@ pub(super) struct State {
     /// ACT-01: what the actions folder held, and when it was read.
     actions: Option<(Instant, Vec<actions::Action>)>,
     compare: Option<CompareWin>,
+    sums: Option<sums::SumWin>,
     pub(super) git: git_part::GitState,
 }
 
@@ -295,6 +299,7 @@ impl Default for State {
             decrypting: VecDeque::new(),
             actions: None,
             compare: None,
+            sums: None,
             git: Default::default(),
         }
     }
@@ -311,6 +316,12 @@ pub(super) enum Act {
     RunAction(actions::Action),
     OpenActions,
     Compare,
+    /// SUM-01: of the selection.
+    Sums,
+    /// SUM-05, SUM-06: every file of the list, or only this one.
+    CheckList(PathBuf, Option<PathBuf>),
+    /// SUM-08: a signature and its file.
+    CheckSignature(PathBuf, PathBuf),
     Git(GitAct),
 }
 
@@ -349,6 +360,9 @@ impl App {
             Act::OpenActions => self.open_actions_folder(),
             Act::Compare => self.open_compare(ctx),
             Act::Git(act) => self.git_act(ctx, act),
+            Act::Sums => self.sums_open(ctx, picked),
+            Act::CheckList(list, file) => self.sums_list(ctx, list, file),
+            Act::CheckSignature(signature, file) => self.sums_signature(ctx, signature, file),
             Act::Compress | Act::Encrypt => {}
         }
     }
@@ -519,6 +533,7 @@ impl App {
                 }
             }
             Done::Git(done) => self.git_done(ctx, id, done),
+            Done::Sums(done) => self.sums_done(id, done),
         }
     }
 
@@ -558,6 +573,7 @@ impl App {
             || s.new_key.is_some()
             || s.import_key.is_some()
             || s.passphrase.is_some()
+            || s.sums.is_some()
             || self.git_keys()
     }
 
@@ -638,6 +654,7 @@ impl App {
                 self.acts.push(super::Act::UiTools(Act::Encrypt));
             }
         }
+        self.sums_rows(ui, &picked);
     }
 
     /// MNU-36: a line and «Git ▸», inside a repository.
@@ -679,6 +696,7 @@ impl App {
         self.import_key_dialog(ctx);
         self.passphrase_dialog(ctx);
         self.compare_window(ctx);
+        self.sums_dialog(ctx);
         self.git_windows(ctx);
     }
 

@@ -107,7 +107,7 @@ impl Window {
 
     /// Presses on `from`, carries it over `to` and lets go, with `held`
     /// down meanwhile.
-    fn drag(&mut self, from: &str, to: &str, held: Modifiers) {
+    pub(super) fn drag(&mut self, from: &str, to: &str, held: Modifiers) {
         let a = self.h.get_by_label(from).rect().center();
         let b = self.h.get_by_label(to).rect().center();
         self.h.hover_at(a);

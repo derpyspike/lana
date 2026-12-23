@@ -842,6 +842,20 @@ It is not the clipboard (that is OPS-50…55): it is the player for a piece of a
 - **GPG-32** [C] Import: picker «Importar clave pública» (Import public key), filter `*.asc *.gpg *.pgp *.key` or everything; `gpg --batch --import -- ARCHIVO`; «Claves importadas: %1» (number after `imported: `), «No se pudo importar: %1».
 - **Windows:** Gpg4win ships `gpg.exe` and Kleopatra. There is no descriptor 3: pass the password through standard input (`--passphrase-fd 0`) and the data as a file, or use an inherited pipe with `--passphrase-fd HANDLE`; with `.tar.gpg` the input is taken, so the second is needed. The system `tar.exe` to (un)pack.
 
+### Checksums and signatures (SUM)
+
+All of it *(Lana)*; Luna 1.5.1 has none.
+
+- **SUM-01** «Calcular SHA-256…» (Calculate SHA-256…) in the menu of one or more files (no folders, not in the trash): a window «Sumas de comprobación» with the checksum of each, read on a thread 1 MiB at a time, with a bar of bytes; closing it stops the reading. Only regular files are read (links are followed).
+- **SUM-02** SHA-256 (at first), SHA-512, SHA-1, MD5 and BLAKE2b-512, by a radio button. With SHA-1 and MD5 a yellow line says that they only guard against accidents.
+- **SUM-03** A field for the checksum it should have: alone, `sha256:…`, or a line of a list, in either case. Its length chooses the algorithm (128 digits are BLAKE2b only if that is chosen). «Coincide: es la de «X».» in green, «NO coincide.» in red, «Eso no es una suma entera.» in yellow.
+- **SUM-04** A list of checksums is known by its name: `x.sha256`, `x.sha256sum`, `SHA256SUMS`, `sha256sum.txt` and the same for the others, `CHECKSUMS`. Its lines: `hex  name`, `hex *name`, `SHA256 (name) = hex`, `\\` escapes, or the checksum alone; empty ones and `#` are passed over; a PGP clear signature around it is left out (and not checked). Lines not understood are counted and said. At most 16 MB.
+- **SUM-05** «Comprobar las sumas» on a list: each file with «Coincide», «NO coincide» (with both values), «No está», «No se pudo leer», and a summary, green only if every line is right. Names are looked for inside the list's folder; an absolute one or one with `..` is not read, and it says so. A checksum alone is that of the file the list is named after.
+- **SUM-06** One file against a list: the line with its name, wherever the two are. If the list speaks of only one file, by another name, it is checked and the other name is said; if of several, none of them this one, it says so.
+- **SUM-07** «Copiar» (one: the value; several: the list) and «Guardar en un archivo»: beside the files, `x.sha256` or `SHA256SUMS`, as `sha256sum` writes it, never over another file.
+- **SUM-08** «Comprobar la firma» on a `.sig`, `.asc` or `.sign` whose file is beside it, with a gpg: `gpg --batch --no-auto-key-retrieve --status-fd 2 --verify -- SIGNATURE FILE`. Green only if the signature is good **and** the key's validity is full or ultimate; if the user has not verified the key, yellow, with its fingerprint; expired, yellow; revoked, false or no signature, red; a key not in the keyring, yellow. Of several signatures the worst one counts.
+- **SUM-09** A list or a signature dragged alone from a Lana window onto a file of the same window checks that file; nothing is moved or copied. On a folder it is moved, as any other file (DND-05). Dragged from another program it goes into the folder: what is dragged is not known until it is let go.
+
 ### Batch rename (REN)
 
 - **REN-01** [C] F2 with several selected. Dialog 720×560, title «Renombrar %1 elementos». At the top «Cambiar:» with four modes: «Buscar y reemplazar» (Find and replace), «Plantilla y numeración» (Template and numbering), «Añadir texto» (Add text), «Mayúsculas y minúsculas» (Upper and lower case). Checkbox «No tocar la extensión» (Do not touch the extension) (checked). Preview «Nombre actual» / «Nombre nuevo». Buttons «Renombrar» (default) and Cancel. Initial focus on «Buscar:».

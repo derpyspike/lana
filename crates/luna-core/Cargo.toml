@@ -14,6 +14,10 @@ bzip2 = "0.6.1"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 # BLAKE2b-256, to tell equal files (DUP-02).
 blake2 = "0.10"
+# The checksums of a file (SUM-01).
+md-5 = "0.10"
+sha1 = "0.10"
+sha2 = "0.10"
 icu_collator = "2"
 icu_locale_core = "2"
 # Find and replace in a batch rename (REN-03).

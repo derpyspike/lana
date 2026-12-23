@@ -377,3 +377,9 @@ looked over and corrected.
   for a longer row). At the toolkit's 600 px a submenu had no room beside its
   menu and opened over its other rows: in the headless window a click meant
   for «Abrir en la web» made «Nueva rama…» ask for trust.
+- **A good signature by a key nobody checked is yellow, not green**
+  (SUM-08). gpg says «Good signature» of any key in the keyring, and anyone
+  can make a key with any name. It shows the fingerprint to compare.
+- **A list of checksums only reaches its own folder** (SUM-05): it comes from
+  elsewhere, and one that names `/home/…` would have Lana read that and say
+  whether it is what it guessed.
