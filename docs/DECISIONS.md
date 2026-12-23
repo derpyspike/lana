@@ -383,3 +383,6 @@ looked over and corrected.
 - **A list of checksums only reaches its own folder** (SUM-05): it comes from
   elsewhere, and one that names `/home/…` would have Lana read that and say
   whether it is what it guessed.
+- **The disk usage map has three colours and not the theme's** (USE-04): in
+  a treemap any two can touch, and no four of the palette tried stay apart
+  for colour-blind eyes.

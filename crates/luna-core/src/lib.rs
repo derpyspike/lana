@@ -52,6 +52,7 @@ pub mod theme;
 mod themes_base16;
 pub mod ui_font;
 pub mod undo;
+pub mod usage;
 pub mod virt;
 
 pub use entry::{count_items, list_dir, Entry};

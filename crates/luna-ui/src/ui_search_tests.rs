@@ -238,6 +238,59 @@ fn dup_04_07_finding_ticking_and_trashing_copies() {
 }
 
 #[test]
+fn use_01_05_06_the_map_of_a_folder() {
+    let mut w = window("espacio", 2, &["a/", "b.zip"]);
+    std::fs::create_dir(w.dir.join("a/dentro")).unwrap();
+    std::fs::write(w.dir.join("a/dentro/foto.jpg"), vec![7u8; 400_000]).unwrap();
+    std::fs::write(w.dir.join("a/nota.txt"), vec![7u8; 100_000]).unwrap();
+    std::fs::write(w.dir.join("b.zip"), vec![7u8; 200_000]).unwrap();
+    let dir = w.dir.clone();
+    w.app_mut().acts.push(super::super::Act::UiSearch(Act::Usage(dir)));
+    w.until("the sizes", |a| a.ui_search.usage.as_ref().is_some_and(|d| d.usage().is_some()));
+    w.h.step();
+    w.h.step();
+    w.button("Tamaño de los archivos, no lo que ocupan en el disco");
+    let size = |n: u64| format::size(n, false, Lang::Es);
+    let _ = w.h.get_by_label(&format!("{} en 3 archivos", size(700_000)));
+    let state = |w: &Window| w.app().ui_search.usage.as_ref().unwrap().state();
+    // In the list: chosen with a click, entered with two.
+    let row = |w: &Window, label: &str| w.h.get_by_label(label).rect().center();
+    let double = |w: &mut Window, at: egui::Pos2| {
+        w.h.hover_at(at);
+        w.h.step();
+        for pressed in [true, false, true, false] {
+            w.h.input_mut().events.push(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: NONE,
+            });
+        }
+        w.h.step();
+        w.h.step();
+    };
+    let a = row(&w, &format!("a, {}", size(500_000)));
+    double(&mut w, a);
+    assert_ne!(state(&w).0, 0);
+    let _ = w.h.get_by_label(&format!("{} en 2 archivos", size(500_000)));
+    w.click(&format!("nota.txt, {}", size(100_000)), NONE);
+    assert!(state(&w).1.is_some());
+    // To the trash: the sums go down with it, and it can be undone.
+    w.button("Mover a la papelera");
+    w.settle();
+    assert!(!w.dir.join("a/nota.txt").exists());
+    let _ = w.h.get_by_label(&format!("{} en 1 archivos", size(400_000)));
+    let _ = w.h.get_by_label("En la papelera: el espacio se libera al vaciarla.");
+    // What is chosen, in the panel.
+    w.click(&format!("dentro, {}", size(400_000)), NONE);
+    w.button("Mostrar en el panel");
+    w.settle();
+    assert_eq!((w.app().path.clone(), w.selected()), (w.dir.join("a"), "dentro".to_string()));
+    w.button("Cerrar");
+    assert!(w.app().ui_search.usage.is_none());
+}
+
+#[test]
 fn ren_01_10_batch_rename_previews_refuses_applies_and_undoes() {
     let mut w = window("batch", 2, &["a.txt", "b.txt", "c.txt"]);
     w.click("a.txt", NONE);

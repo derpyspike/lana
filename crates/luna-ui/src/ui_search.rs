@@ -19,6 +19,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 #[path = "ui_search_dialogs.rs"]
 mod dialogs;
+#[path = "ui_search_usage.rs"]
+mod usage_win;
 
 /// PAN-61 with `behavior/typeToSearch` off: letters typed within this time
 /// of each other make one name to jump to (Qt's `keyboardInputInterval`,
@@ -45,6 +47,7 @@ impl Restored for egui::ScrollArea {
 pub(super) struct State {
     jump: Option<dialogs::Jump>,
     dupes: Option<dialogs::Dupes>,
+    usage: Option<usage_win::Win>,
     batch: Option<dialogs::Batch>,
     /// JMP-06: the last folder told to zoxide, and the one the user is in
     /// since when (and whether it was already looked at).
@@ -76,6 +79,8 @@ pub(super) enum Act {
     Reveal(PathBuf),
     /// DUP-04: the window of repeated files below this folder.
     Dupes(PathBuf),
+    /// USE-01: what takes up the space below this folder.
+    Usage(PathBuf),
     /// JMP-01.
     Jump,
 }
@@ -129,6 +134,7 @@ impl App {
                 }
             }
             Act::Dupes(root) => self.dupes_open(ctx, root),
+            Act::Usage(root) => self.usage_open(ctx, root),
             Act::Jump => self.jump_open(ctx),
         }
     }
@@ -147,6 +153,7 @@ impl App {
         self.visit_tick(ctx);
         self.jump_take();
         self.dupes_take();
+        self.usage_take();
     }
 
     /// Before the keys of the window. `true` when a dialog of this file is
@@ -200,6 +207,9 @@ impl App {
         if one && e.is_dir && !self.in_trash() && self.menu_row(ui, "search", self.t("Buscar duplicados…"), "", true) {
             self.acts.push(super::Act::UiSearch(Act::Dupes(e.path.clone())));
         }
+        if one && e.is_dir && !self.in_trash() && self.menu_row(ui, "info", self.t("Qué ocupa espacio…"), "", true) {
+            self.acts.push(super::Act::UiSearch(Act::Usage(e.path.clone())));
+        }
     }
 
     /// Rows for the menu of the folder's empty space.
@@ -208,12 +218,16 @@ impl App {
         if !self.in_trash() && self.error.is_none() && self.menu_row(ui, "search", self.t("Buscar duplicados…"), "", true) {
             self.acts.push(super::Act::UiSearch(Act::Dupes(self.path.clone())));
         }
+        if !self.in_trash() && self.error.is_none() && self.menu_row(ui, "info", self.t("Qué ocupa espacio…"), "", true) {
+            self.acts.push(super::Act::UiSearch(Act::Usage(self.path.clone())));
+        }
     }
 
     /// The dialogs and windows of this file, over the rest.
     pub(super) fn ui_search_windows(&mut self, ctx: &egui::Context) {
         self.jump_window(ctx);
         self.dupes_window(ctx);
+        self.usage_window(ctx);
         self.batch_window(ctx);
     }
 

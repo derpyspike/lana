@@ -203,6 +203,19 @@ pub fn mime(e: &Entry) -> &'static str {
         .unwrap_or("application/octet-stream")
 }
 
+/// The same for a name alone.
+pub fn mime_of_name(name: &std::ffi::OsStr) -> &'static str {
+    let name = name.to_string_lossy();
+    if let Some(db) = database() {
+        return NAMES.with(|names| db.for_name_cached(&mut names.borrow_mut(), &name));
+    }
+    let ext = name.rsplit_once('.').map(|(_, ext)| ext.to_lowercase()).unwrap_or_default();
+    KINDS
+        .iter()
+        .find(|(exts, ..)| exts.contains(&ext.as_str()))
+        .map_or("application/octet-stream", |k| k.1)
+}
+
 /// The text of the Type column.
 pub fn description(e: &Entry, lang: Lang) -> String {
     let es = lang == Lang::Es;

@@ -842,6 +842,17 @@ It is not the clipboard (that is OPS-50…55): it is the player for a piece of a
 - **GPG-32** [C] Import: picker «Importar clave pública» (Import public key), filter `*.asc *.gpg *.pgp *.key` or everything; `gpg --batch --import -- ARCHIVO`; «Claves importadas: %1» (number after `imported: `), «No se pudo importar: %1».
 - **Windows:** Gpg4win ships `gpg.exe` and Kleopatra. There is no descriptor 3: pass the password through standard input (`--passphrase-fd 0`) and the data as a file, or use an inherited pipe with `--passphrase-fd HANDLE`; with `.tar.gpg` the input is taken, so the second is needed. The system `tar.exe` to (un)pack.
 
+### Disk usage (USE)
+
+All of it *(Lana)*.
+
+- **USE-01** «Qué ocupa espacio…» (Disk Usage…) in the menu of one folder and of the folder shown, not in the trash: a window that measures on a thread, with files and bytes so far; closing it stops the walk. Hidden files count, links are not followed, a file with several names counts once. It stays on the disk it started on, as `du -x` (another btrfs subvolume is another disk): such folders, and the ones that cannot be read, are counted and said in yellow.
+- **USE-02** What is taken on the disk (`st_blocks`, as `du`), or with a switch what the files say they have. Of each folder the 100 biggest files keep their name; the rest are «N archivos más pequeños».
+- **USE-03** A squarified treemap: the area is the size; folders are drawn inside folders while there is room (at most 8 deep); what would be under 90 square points goes together.
+- **USE-04** Three colours, the same in every theme because they can be told apart in any pair by colour-blind eyes: photos, video and music; archives and disk images; documents. The rest is neutral. A legend says so, and a list beside the map has the same items with names and sizes.
+- **USE-05** A click chooses; a double click enters a folder, or measures the other disk; the path above goes back. Pointing says path, size, share of the folder shown and number of files.
+- **USE-06** «Mostrar en el panel» goes to the chosen item; «Mover a la papelera» trashes a file or folder in one step that can be undone, and takes it off the sums. It says that the space is freed when the trash is emptied. After an undo it has to be measured again.
+
 ### Checksums and signatures (SUM)
 
 All of it *(Lana)*; Luna 1.5.1 has none.

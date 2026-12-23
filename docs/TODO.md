@@ -155,5 +155,5 @@ New things Lana does that Luna never did. In this order (DECISIONS, 2026-12-21).
 - [ ] Syncthing: folders it syncs marked (in sync, syncing, conflict) from its REST API, and a «Conflictos» place with the `.sync-conflict` files
 - [x] «Abrir en Forgejo/GitHub» in the git menu (GIT-21, 22): the page of the file, or of the folder, on the site of each remote; a site known only by its ssh is asked for once. With no line: nothing in Lana points at one line of a file yet
 - [x] Checksums (SUM-01 to 09): «Calcular SHA-256…» (and SHA-512, SHA-1, MD5, BLAKE2b), a field to compare with, save as a list; a `.sha256`, `.sha256sum`, `SHA256SUMS`… or `.sig`/`.asc` is checked from its menu or dropped on a file. Tested against the real sha256sum, sha512sum, sha1sum, md5sum, b2sum and gpg. Dropping only works inside one Lana window
-- [ ] Disk usage: a folder as a treemap or rings, measured on a thread with the walk that finds duplicates
+- [x] Disk usage (USE-01 to 06): «Qué ocupa espacio…», a treemap and a list; its total is the same as the real `du -sx` to the byte. Its own walk, not the one of the duplicates, which skips what this has to count
 
