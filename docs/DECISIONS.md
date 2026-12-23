@@ -394,3 +394,8 @@ looked over and corrected.
 - **With a photo on the whole screen no key reaches the folder** (GAL-11):
   the I of the details was also typed into the filter, and Supr would have
   trashed a photo in a view nobody sees.
+- **`ureq` and `serde_json`** for Syncthing's REST API: `ureq` without TLS for
+  now (it is spoken to on the loopback address); no async runtime of its own.
+- **A merged folder keeps its own permissions, and a half copy can be undone**
+  (OPS-12, OPS-13): Luna gives the folder that was there the permissions of
+  the source, and records nothing of a folder that did not go in full.

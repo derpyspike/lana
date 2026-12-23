@@ -801,6 +801,7 @@ impl App {
                 );
             }
             app.check(ui, "taildrop/receive", "Recibir lo que llegue por Taildrop (en Descargas/Taildrop)");
+            app.check(ui, "syncthing/marks", "Marcar las carpetas que sincroniza Syncthing");
             app.choice(
                 ui,
                 "behavior/executableText",

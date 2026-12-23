@@ -358,6 +358,7 @@ impl App {
             self.ui_look_paint_unreadable(p, drawn, true); // TIL-11
         }
         self.ui_places_dot(p, drawn, e); // TAG-07, TIL-11
+        self.ui_sync_mark(p, drawn, e); // SYN-10
         let name_top = art.bottom() + style::ART_GAP;
         if editing {
             let field = Rect::from_min_size(pos2(space.left() + 3.0, name_top - 3.0), vec2(m.cell.x - 6.0, m.line_h + 6.0));

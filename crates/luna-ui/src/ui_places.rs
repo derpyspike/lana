@@ -48,7 +48,7 @@ pub(super) struct State {
     /// TAG-06: the colours the sidebar shows, those with something there.
     tag_colours: Vec<Colour>,
     /// The panels showing a virtual place list it again (VIRT-16, TAG-09).
-    relist: bool,
+    pub(super) relist: bool,
     /// VIRT-20: each item of the trash by where it is now, with where it
     /// came from and when; filled by the listing thread.
     trashed: Arc<Mutex<HashMap<PathBuf, Trashed>>>,
@@ -517,7 +517,7 @@ impl App {
         let Some(virt) = Virtual::parse(&place) else { return false };
         let paths = paths.to_vec();
         match virt {
-            Virtual::Recent => {}
+            Virtual::Recent | Virtual::Conflicts => {}
             Virtual::Starred => {
                 self.ui_places_store(|ini| {
                     let mut starred = Starred::load(ini);
@@ -580,6 +580,7 @@ impl App {
         let icon = match self.ui_places_virtual() {
             Some(Virtual::Recent) => Some("recent"),
             Some(Virtual::Starred) => Some("star"),
+            Some(Virtual::Conflicts) => Some("refresh"),
             Some(Virtual::Tag(_)) => None,
             None => Some("trash"),
         };
@@ -624,6 +625,7 @@ impl App {
         let bin = self.ui_places_test_bin();
         let trashed = self.ui_places.trashed.clone();
         let (ini, starred, tags) = (self.settings.clone(), self.ui_places.starred.clone(), self.ui_places.tags.clone());
+        let conflicts = self.ui_sync_place();
         std::thread::spawn(move || {
             let started = Instant::now();
             let result = match virt {
@@ -636,6 +638,7 @@ impl App {
                     Ok(luna_core::virt::present(&recent::files(&ini, &xbel)))
                 }
                 Some(Virtual::Starred) => Ok(luna_core::virt::present(&starred.paths())),
+                Some(Virtual::Conflicts) => Ok(luna_core::virt::present(&conflicts)),
                 Some(Virtual::Tag(colour)) => Ok(luna_core::virt::present(&tags.paths(colour))),
                 None => {
                     let items = match &bin {
@@ -1397,6 +1400,22 @@ impl App {
                 } else {
                     row
                 };
+                self.ui_places_side_menu_of(&row, Some(&path), Row::Place);
+                if row.clicked() {
+                    *target = Some(path);
+                }
+            }
+            // SYN-12: only while there is something in it (or it is on show).
+            let conflicts = self.ui_sync_conflicts().len();
+            let path = PathBuf::from(Virtual::Conflicts.uri());
+            if conflicts > 0 || self.path == path {
+                let label = match conflicts {
+                    0 => self.t("Conflictos").to_string(),
+                    n => format!("{} ({n})", self.t("Conflictos")),
+                };
+                let tip = self.t("Copias que Syncthing apartó porque un archivo cambió en dos sitios");
+                let mark = Mark::Icon("emblem-synchronizing-symbolic", "refresh");
+                let (row, _) = self.ui_places_row(ui, mark, &label, self.path == path, false, None, tip, false, None);
                 self.ui_places_side_menu_of(&row, Some(&path), Row::Place);
                 if row.clicked() {
                     *target = Some(path);

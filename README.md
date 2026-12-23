@@ -78,6 +78,7 @@ one item not started is continuous integration on all three systems.
   palettes), or following the system's, Omarchy's or Noctalia's theme live. Icons come
   from your desktop's icon theme, with the bundled Yaru icons for anything missing.
 - **Gallery:** the photos and videos of a folder and its subfolders in rows, by the month they were taken; Enter shows one on the whole screen, with zoom, slideshow and what the camera wrote.
+- **Syncthing:** the folders it syncs are marked (up to date, syncing, conflict), and «Conflicts» shows both versions of each file so that you can keep one.
 - **Taildrop:** send files to any device of your Tailscale network from their menu, searching the devices by name or address; what other devices send you lands in `~/Downloads/Taildrop` while Lana is open.
 - **niri and Noctalia:** a «Noctalia» theme that follows Noctalia's colours as they
   change (Lana adds a small template to Noctalia's settings when you pick it),
@@ -110,7 +111,7 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 817 tests
+cargo test    # 823 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,

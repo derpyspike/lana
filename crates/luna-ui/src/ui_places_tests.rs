@@ -431,3 +431,57 @@ fn fallo_38_a_failed_mount_or_eject_says_why() {
     assert_eq!(w.app().note.as_deref(), Some("No se pudo expulsar: en uso"));
     assert_eq!(w.app().path, here); // and it does not leave the folder
 }
+
+/// SYN-10 to 13: the marks, the place and choosing a version.
+#[test]
+fn syn_10_to_13_conflicts() {
+    use luna_core::syncthing::{Folder, State as Sync};
+    const COPY: &str = "uno.sync-conflict-20261223-151908-7ZWMZY3.txt";
+    let mut w = window("sync", 2, &["notas/", "otra/"]);
+    let notas = w.dir.join("notas");
+    let (copy, current) = (notas.join(COPY), notas.join("uno.txt"));
+    std::fs::write(&copy, "copia").unwrap();
+    std::fs::write(&current, "actual").unwrap();
+    let folder = |conflicts: &[&PathBuf]| Folder {
+        id: "n".into(),
+        path: notas.clone(),
+        state: Sync::InSync,
+        conflicts: conflicts.iter().map(|p| (*p).clone()).collect(),
+    };
+    let badge = |w: &Window, n: &str| {
+        let e = w.app().shown.iter().find(|e| e.display_name() == n).unwrap().clone();
+        w.app().ui_sync_badge(&e).map(|b| format!("{b:?}"))
+    };
+    w.app_mut().ui_sync_told(vec![folder(&[])]);
+    w.settle();
+    assert_eq!((badge(&w, "notas").as_deref(), badge(&w, "otra")), (Some("State(InSync)"), None));
+    assert!(w.h.query_by_label("Conflictos (1)").is_none());
+    w.app_mut().ui_sync_told(vec![folder(&[&copy])]);
+    w.settle();
+    assert_eq!(badge(&w, "notas").as_deref(), Some("Conflict"));
+    // SYN-12: both versions, side by side.
+    w.click("Conflictos (1)", NONE);
+    w.settle();
+    assert_eq!(w.app().path, PathBuf::from("conflicts:///"));
+    assert_eq!(w.app().shown.len(), 2);
+    assert_eq!((badge(&w, COPY).as_deref(), badge(&w, "uno.txt")), (Some("Conflict"), None));
+    // SYN-13: the copy takes the place of the current one, and back.
+    menu(&mut w, COPY, "Quedarse con esta versión");
+    w.settle();
+    assert_eq!(std::fs::read_to_string(&current).unwrap(), "copia");
+    assert!(!copy.exists() && w.app().ui_sync_conflicts().is_empty());
+    let ctx = w.h.ctx.clone();
+    w.app_mut().undo(&ctx);
+    w.app_mut().undo(&ctx);
+    assert_eq!(std::fs::read_to_string(&current).unwrap(), "actual");
+    assert_eq!(std::fs::read_to_string(&copy).unwrap(), "copia");
+    // Or the copy goes.
+    w.app_mut().ui_sync_told(vec![folder(&[&copy])]);
+    w.settle();
+    menu(&mut w, COPY, "Quedarse con la actual");
+    w.settle();
+    assert!(!copy.exists() && current.exists());
+    // SYN-11: inside it, the status bar says how it is.
+    go(&mut w, notas.to_str().unwrap());
+    assert!(w.app().status_text().contains("Syncthing: al día"), "{}", w.app().status_text());
+}

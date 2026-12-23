@@ -12,6 +12,8 @@ pub enum Virtual {
     Recent,
     Starred,
     Tag(Colour),
+    /// SYN-12: what Syncthing set aside.
+    Conflicts,
 }
 
 impl Virtual {
@@ -21,6 +23,7 @@ impl Virtual {
         match place {
             "recent:///" => Some(Virtual::Recent),
             "starred:///" => Some(Virtual::Starred),
+            "conflicts:///" => Some(Virtual::Conflicts),
             _ => {
                 let n = place.strip_prefix("tag:///")?;
                 // Digits only: `+1` and ` 1` are not what Luna writes.
@@ -36,6 +39,7 @@ impl Virtual {
         match self {
             Virtual::Recent => "recent:///".to_string(),
             Virtual::Starred => "starred:///".to_string(),
+            Virtual::Conflicts => "conflicts:///".to_string(),
             Virtual::Tag(c) => format!("tag:///{}", c.index()),
         }
     }
@@ -45,6 +49,7 @@ impl Virtual {
         match self {
             Virtual::Recent => tr(lang, "Recientes"),
             Virtual::Starred => tr(lang, "Destacados"),
+            Virtual::Conflicts => tr(lang, "Conflictos"),
             Virtual::Tag(c) => c.name(lang),
         }
     }
@@ -56,6 +61,7 @@ impl Virtual {
             match self {
                 Virtual::Recent => "No has abierto archivos últimamente",
                 Virtual::Starred => "Nada destacado todavía: clic derecho → Destacar",
+                Virtual::Conflicts => "Syncthing no ha apartado ninguna copia",
                 Virtual::Tag(_) => "Nada lleva esta etiqueta: clic derecho → Etiqueta",
             },
         )
@@ -83,7 +89,7 @@ mod tests {
         for no in ["tag:///7", "tag:///", "tag:///-1", "tag:///+1", "tag:///1/x", "recent://", "/home", ""] {
             assert_eq!(Virtual::parse(no), None, "{no}");
         }
-        for place in [Virtual::Recent, Virtual::Starred, Virtual::Tag(Colour::Blue)] {
+        for place in [Virtual::Recent, Virtual::Starred, Virtual::Conflicts, Virtual::Tag(Colour::Blue)] {
             assert_eq!(Virtual::parse(&place.uri()), Some(place));
         }
     }

@@ -319,6 +319,7 @@ enum Act {
     Unfold(PathBuf),
     UiOpen(ui_open::Act),
     UiPlaces(ui_places::Act),
+    UiSync(ui_sync::Act),
     UiSearch(ui_search::Act),
     UiMedia(ui_media::Act),
     UiTools(ui_tools::Act),
@@ -594,6 +595,7 @@ pub struct App {
     note: Option<String>,
     ui_settings: ui_settings::State,
     ui_open: ui_open::State,
+    ui_sync: ui_sync::State,
     ui_places: ui_places::State,
     ui_search: ui_search::State,
     ui_media: ui_media::State,
@@ -789,6 +791,7 @@ impl App {
             note: None,
             ui_settings: Default::default(),
             ui_open: Default::default(),
+            ui_sync: Default::default(),
             ui_places: Default::default(),
             ui_search: Default::default(),
             ui_media: Default::default(),
@@ -1576,6 +1579,7 @@ impl App {
                 Act::Redo => self.redo(ctx),
                 Act::UiOpen(act) => self.ui_open_act(ctx, act),
                 Act::UiPlaces(act) => self.ui_places_act(ctx, act),
+                Act::UiSync(act) => self.ui_sync_act(ctx, act),
                 Act::UiSearch(act) => self.ui_search_act(ctx, act),
                 Act::UiMedia(act) => self.ui_media_act(ctx, act),
                 Act::UiTools(act) => self.ui_tools_act(ctx, act),
@@ -3655,6 +3659,9 @@ impl App {
         if let Some(git) = self.ui_tools_status() {
             text.push_str(&format!("  ·  {git}")); // STA-03, PAN-79
         }
+        if let Some(sync) = self.ui_sync_status() {
+            text.push_str(&format!("  ·  {sync}")); // SYN-11
+        }
         if let Some(free) = self.free {
             text.push_str(&format!("  ·  {} {}", format::size(free, self.size_iec, self.lang), self.t("libres")));
         }
@@ -3924,6 +3931,7 @@ impl App {
             // MNU-23 to 28.
             self.menu_line(ui);
             self.ui_tools_item_file_rows(ui, e);
+            self.ui_sync_menu(ui, e); // SYN-13
             if self.menu_row(ui, "open", self.t("Crear enlace"), "", !self.ui_places_no_new()) {
                 self.acts.push(Act::Link);
             }
@@ -4062,6 +4070,11 @@ impl App {
 
     /// The item's icon from the theme, or Luna's own drawing without one.
     fn file_icon(&self, p: &Painter, rect: Rect, e: &Entry) {
+        self.file_icon_alone(p, rect, e);
+        self.ui_sync_mark(p, rect, e); // SYN-10
+    }
+
+    fn file_icon_alone(&self, p: &Painter, rect: Rect, e: &Entry) {
         if self.ui_media_icon(p, rect, e) {
             self.ui_look_unreadable(p, rect, e); // ICO-10
             if !self.rows_view() {
@@ -4588,6 +4601,7 @@ impl App {
         self.poll_jobs(&ctx);
         self.ui_settings_poll(&ctx);
         self.ui_open_poll(&ctx);
+        self.ui_sync_poll(&ctx);
         self.ui_places_poll(&ctx);
         self.ui_search_poll(&ctx);
         self.ui_media_poll(&ctx);
@@ -4782,6 +4796,8 @@ mod ui_remote;
 mod ui_search;
 #[path = "ui_settings.rs"]
 mod ui_settings;
+#[path = "ui_sync.rs"]
+mod ui_sync;
 #[path = "ui_term.rs"]
 mod ui_term;
 #[path = "ui_tools.rs"]

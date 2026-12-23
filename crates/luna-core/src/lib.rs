@@ -48,6 +48,7 @@ pub mod select;
 pub mod setkeys;
 pub mod settings;
 pub mod sort;
+pub mod syncthing;
 pub mod theme;
 mod themes_base16;
 pub mod ui_font;

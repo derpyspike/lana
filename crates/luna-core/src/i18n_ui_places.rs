@@ -1,6 +1,22 @@
 //! English for the texts of `luna-ui/src/ui_places.rs` (see `i18n.rs`).
 
 pub(crate) const EN: &[(&str, &str)] = &[
+    ("al día", "up to date"),
+    ("sincronizando", "syncing"),
+    ("faltan archivos por llegar", "waiting for files"),
+    ("en pausa", "paused"),
+    ("con errores", "with errors"),
+    ("1 conflicto", "1 conflict"),
+    ("conflictos", "conflicts"),
+    ("Conflictos", "Conflicts"),
+    (
+        "Copias que Syncthing apartó porque un archivo cambió en dos sitios",
+        "Copies Syncthing set aside because a file changed in two places",
+    ),
+    ("Syncthing no ha apartado ninguna copia", "Syncthing has not set any copy aside"),
+    ("Quedarse con esta versión", "Keep This Version"),
+    ("Quedarse con la actual", "Keep the Current One"),
+    ("Marcar las carpetas que sincroniza Syncthing", "Mark the folders Syncthing syncs"),
     ("Abrir la carpeta que lo contiene", "Open Containing Folder"),
     ("Aceptar", "OK"),
     ("Agrupar por", "Group by"),

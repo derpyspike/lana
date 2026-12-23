@@ -885,6 +885,18 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 - **SUM-08** «Comprobar la firma» on a `.sig`, `.asc` or `.sign` whose file is beside it, with a gpg: `gpg --batch --no-auto-key-retrieve --status-fd 2 --verify -- SIGNATURE FILE`. Green only if the signature is good **and** the key's validity is full or ultimate; if the user has not verified the key, yellow, with its fingerprint; expired, yellow; revoked, false or no signature, red; a key not in the keyring, yellow. Of several signatures the worst one counts.
 - **SUM-09** A list or a signature dragged alone from a Lana window onto a file of the same window checks that file; nothing is moved or copied. On a folder it is moved, as any other file (DND-05). Dragged from another program it goes into the folder: what is dragged is not known until it is let go.
 
+### Syncthing *(Lana)*
+
+- **SYN-01** Its address, key and folders are read from its own `config.xml` (`$STHOMEDIR`, `$STCONFDIR`, `~/.local/state/syncthing`, `~/.config/syncthing`; `Syncthing` in the local data folder on macOS and Windows). Lana never writes there.
+- **SYN-02** Only the Syncthing of this computer is spoken to: a loopback address, or the loopback one when it listens on all; never another host, a proxy or a redirection. The key is in no message. One with HTTPS on is not spoken to yet (its conflicts still show).
+- **SYN-03** A folder is: in sync, syncing, waiting (something is missing and nothing brings it), paused or with errors. Lana only reads: it never pauses, scans or changes anything.
+- **SYN-04** `NAME.sync-conflict-DATE-TIME-DEVICE.EXT` is a conflict copy of `NAME.EXT`. They are looked for in each folder, without following links nor going into `.stversions`, after Syncthing says something changed: at most every 10 s, and at most a twentieth of the time.
+- **SYN-06** On a thread of its own, held by Syncthing's events; with none answering, looked for again every 15 s, with no state but with the conflicts. `syncthing/marks` (on by default) turns all of it off.
+- **SYN-10** A mark at the lower left of the icon of each synced folder; conflicts go before the state. The conflict copies have it too.
+- **SYN-11** Inside a synced folder the status bar says «Syncthing: al día, 1 conflicto».
+- **SYN-12** «Conflictos (N)» in the sidebar while there are any (`conflicts:///`): each copy and the current version of the file.
+- **SYN-13** On a copy, «Quedarse con esta versión» (the current one goes to the trash and the copy takes its name: two steps of undo) and, on one or more, «Quedarse con la actual» (the copies go to the trash; off when there is no current one).
+
 ### Batch rename (REN)
 
 - **REN-01** [C] F2 with several selected. Dialog 720×560, title «Renombrar %1 elementos». At the top «Cambiar:» with four modes: «Buscar y reemplazar» (Find and replace), «Plantilla y numeración» (Template and numbering), «Añadir texto» (Add text), «Mayúsculas y minúsculas» (Upper and lower case). Checkbox «No tocar la extensión» (Do not touch the extension) (checked). Preview «Nombre actual» / «Nombre nuevo». Buttons «Renombrar» (default) and Cancel. Initial focus on «Buscar:».
