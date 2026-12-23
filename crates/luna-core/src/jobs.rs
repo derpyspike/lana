@@ -158,6 +158,10 @@ pub struct Outcome {
     /// One line per thing that went wrong; «Cancelado.» if it was stopped.
     pub errors: Vec<String>,
     pub done: Vec<Done>,
+    /// What undo can take back of the items that did not go in full, as
+    /// (from, to): copying, the new folder with what got into it; moving,
+    /// each thing inside that did go.
+    pub partial: Vec<(PathBuf, PathBuf)>,
     pub cancelled: bool,
 }
 
@@ -170,6 +174,7 @@ pub fn run(request: &Request, control: &Control, ask: &mut dyn FnMut(&Conflict) 
         ask,
         for_all: None,
         landed: None,
+        uncounted: false,
         out: Outcome::default(),
     };
     // OPS-05: how much there is, before starting. A link is one each.
@@ -177,8 +182,14 @@ pub fn run(request: &Request, control: &Control, ask: &mut dyn FnMut(&Conflict) 
     if request.kind == Kind::Link {
         files = request.sources.len() as u64;
     } else {
-        for source in &request.sources {
-            job.count(source, &mut files, &mut bytes);
+        for (i, source) in request.sources.iter().enumerate() {
+            // On one disk a move is a rename: walking the tree first would
+            // take longer than the move itself.
+            if job.renames(source, i) {
+                files += 1;
+            } else {
+                job.count(source, &mut files, &mut bytes);
+            }
         }
     }
     control.update(|p| {
@@ -190,6 +201,7 @@ pub fn run(request: &Request, control: &Control, ask: &mut dyn FnMut(&Conflict) 
         if job.stopped() {
             break;
         }
+        job.uncounted = job.renames(source, i);
         match request.kind {
             Kind::Copy | Kind::Move if !request.exact.is_empty() => {
                 if let Some(dest) = request.exact.get(i) {
@@ -369,6 +381,9 @@ struct Job<'a> {
     /// Where the item in hand went, when it is not where it was sent
     /// («keep both» gives it another name).
     landed: Option<PathBuf>,
+    /// The source in hand was counted as one thing: it is on the disk it
+    /// goes to. What turns out to need more is added as it comes.
+    uncounted: bool,
     out: Outcome,
 }
 
@@ -403,6 +418,35 @@ impl Job<'_> {
                 *bytes += meta.len();
             }
         }
+    }
+
+    /// A move that stays on one disk, as far as can be told beforehand.
+    #[cfg(unix)]
+    fn renames(&self, source: &Path, i: usize) -> bool {
+        use std::os::unix::fs::MetadataExt as _;
+        if self.request.kind != Kind::Move {
+            return false;
+        }
+        let folder = match self.request.exact.get(i) {
+            Some(to) => to.parent(),
+            None => Some(self.request.dest.as_path()),
+        };
+        let to = folder.and_then(|f| fs::metadata(f).ok());
+        let from = fs::symlink_metadata(source).ok();
+        matches!((to, from), (Some(to), Some(from)) if to.dev() == from.dev())
+    }
+
+    #[cfg(not(unix))]
+    fn renames(&self, _source: &Path, _i: usize) -> bool {
+        false
+    }
+
+    /// One more thing than was counted.
+    fn count_more(&self, files: u64, bytes: u64) {
+        self.control.update(|p| {
+            p.files_total += files;
+            p.bytes_total += bytes;
+        });
     }
 
     // ---- copying and moving ----
@@ -548,10 +592,14 @@ impl Job<'_> {
         // deleted once the new item is in its place.
         let new = temporary(dest);
         let mut renamed = false;
+        let partial = self.out.partial.len();
         // Only a move renames the source; a copy never touches it.
         let built = match moving.then(|| rename_to_free(source, &new)) {
             Some(Ok(())) => {
                 renamed = true;
+                if self.uncounted {
+                    self.control.update(|p| p.files_done += 1);
+                }
                 End::Whole { merged: false }
             }
             Some(Err(e)) if e.kind() != io::ErrorKind::CrossesDevices => {
@@ -561,6 +609,7 @@ impl Job<'_> {
             _ => self.copy(source, meta, &new),
         };
         if built == End::Not {
+            self.out.partial.truncate(partial);
             self.delete_quietly(&new);
             return End::Not;
         }
@@ -614,8 +663,13 @@ impl Job<'_> {
     fn put(&mut self, source: &Path, meta: &Metadata, dest: &Path, moving: bool) -> End {
         if moving {
             // Step 5: the system's own rename, when both are on one disk.
+            // Counted while it is still there, if it was counted before.
             let (mut files, mut bytes) = (0, 0);
-            self.count(source, &mut files, &mut bytes);
+            if self.uncounted {
+                files = 1;
+            } else {
+                self.count(source, &mut files, &mut bytes);
+            }
             match rename_to_free(source, dest) {
                 Ok(()) => {
                     self.control.update(|p| {
@@ -624,13 +678,28 @@ impl Job<'_> {
                     });
                     return End::Whole { merged: false };
                 }
-                Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {} // step 6
+                // Step 6. (Two mounts of one disk look like one until now.)
+                Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
+                    if std::mem::take(&mut self.uncounted) {
+                        let (mut files, mut bytes) = (0, 0);
+                        self.count(source, &mut files, &mut bytes);
+                        self.count_more(files.saturating_sub(1), bytes);
+                        let end = self.put_across(source, meta, dest, moving);
+                        self.uncounted = true;
+                        return end;
+                    }
+                }
                 Err(e) => {
                     self.fail("No se pudo mover", name_of(source), e);
                     return End::Not;
                 }
             }
         }
+        self.put_across(source, meta, dest, moving)
+    }
+
+    /// Step 6: byte by byte.
+    fn put_across(&mut self, source: &Path, meta: &Metadata, dest: &Path, moving: bool) -> End {
         if meta.is_dir() {
             self.folder(source, meta, dest, moving, false)
         } else {
@@ -646,31 +715,53 @@ impl Job<'_> {
                 return End::Not;
             }
         }
-        let children = match fs::read_dir(source) {
-            Ok(children) => children,
+        let before = self.out.partial.len();
+        let mut went = Vec::new();
+        let mut whole = true;
+        match fs::read_dir(source) {
             Err(e) => {
                 self.fail("No se pudo leer", source.display(), e);
-                return End::Not;
+                whole = false;
             }
-        };
-        let mut whole = true;
-        for child in children {
-            if self.stopped() {
-                return End::Not;
-            }
-            let landed = self.landed.take(); // a child's other name is not the folder's
-            let end = match child.and_then(|c| Ok((c.path(), fs::symlink_metadata(c.path())?, c.file_name()))) {
-                Ok((path, child_meta, name)) => self.place(&path, &child_meta, &dest.join(name), moving),
-                Err(e) => {
-                    self.fail("No se pudo leer", source.display(), e);
-                    End::Not
+            Ok(children) => {
+                for child in children {
+                    if self.stopped() {
+                        whole = false;
+                        break;
+                    }
+                    let landed = self.landed.take(); // a child's other name is not the folder's
+                    let end = match child.and_then(|c| Ok((c.path(), fs::symlink_metadata(c.path())?, c.file_name()))) {
+                        Ok((path, child_meta, name)) => {
+                            if merging && self.uncounted {
+                                self.count_more(1, 0);
+                            }
+                            let to = dest.join(name);
+                            let end = self.place(&path, &child_meta, &to, moving);
+                            if moving && !merging && end != End::Not {
+                                went.push((path, self.landed.take().unwrap_or(to)));
+                            }
+                            end
+                        }
+                        Err(e) => {
+                            self.fail("No se pudo leer", source.display(), e);
+                            End::Not
+                        }
+                    };
+                    self.landed = landed;
+                    whole &= end != End::Not;
                 }
-            };
-            self.landed = landed;
-            whole &= end != End::Not;
+            }
         }
-        copy_mode(meta, dest);
-        copy_times(meta, dest);
+        // A folder that was already there keeps its own permissions and
+        // date: only a new one takes those of the source.
+        if merging {
+            if self.uncounted && whole {
+                self.control.update(|p| p.files_done += 1);
+            }
+        } else {
+            copy_mode(meta, dest);
+            copy_times(meta, dest);
+        }
         // OPS-13: the source goes only if everything in it went.
         if whole && moving {
             if let Err(e) = fs::remove_dir(source) {
@@ -679,10 +770,19 @@ impl Job<'_> {
             }
         }
         if whole {
-            End::Whole { merged: merging }
-        } else {
-            End::Not
+            return End::Whole { merged: merging };
         }
+        // UND-03: what undo takes back of a new folder that did not go in
+        // full. Of one that was there, nothing, as when all of it goes.
+        if merging {
+            self.out.partial.truncate(before);
+        } else if moving {
+            self.out.partial.extend(went);
+        } else {
+            self.out.partial.truncate(before);
+            self.out.partial.push((source.to_owned(), dest.to_owned()));
+        }
+        End::Not
     }
 
     /// OPS-14 to 18: one file, link or special file.
@@ -953,6 +1053,7 @@ mod tests {
                         merged: false
                     })
                     .collect(),
+                partial: Vec::new(),
                 cancelled: false,
             }
         );
@@ -1341,6 +1442,63 @@ mod tests {
     /// Step 6 of OPS-10: to another disk a move is a copy and then a delete.
     /// Only runs where the machine has a second one at hand (/dev/shm).
     #[cfg(target_os = "linux")]
+    /// A folder that was there keeps its permissions and its date.
+    #[cfg(unix)]
+    #[test]
+    fn ops_12_merging_leaves_the_folder_as_it_was() {
+        use std::os::unix::fs::PermissionsExt as _;
+        for kind in [Kind::Copy, Kind::Move] {
+            let d = temp("merge-mode");
+            make(&d, &["o/f/sub/a.txt", "o/f/nueva/b.txt", "dest/f/sub/y.txt"]);
+            let mode = |p: &str, m| fs::set_permissions(d.join(p), fs::Permissions::from_mode(m)).unwrap();
+            for (p, m) in [
+                ("o/f", 0o777),
+                ("o/f/sub", 0o777),
+                ("o/f/nueva", 0o750),
+                ("dest/f", 0o700),
+                ("dest/f/sub", 0o711),
+            ] {
+                mode(p, m);
+            }
+            let r = run_job(kind, &[d.join("o/f")], &d.join("dest"), &[]);
+            assert!(r.out.errors.is_empty(), "{:?}", r.out.errors);
+            let is = |p: &str| fs::metadata(d.join(p)).unwrap().permissions().mode() & 0o777;
+            assert_eq!((is("dest/f"), is("dest/f/sub"), is("dest/f/nueva")), (0o700, 0o711, 0o750), "{kind:?}");
+            assert_eq!(r.progress.files_done, r.progress.files_total, "{kind:?}");
+            fs::remove_dir_all(&d).unwrap();
+        }
+    }
+
+    /// UND-03: of a folder that did not go in full, what undo takes back.
+    #[cfg(unix)]
+    #[test]
+    fn und_03_what_a_failed_folder_leaves() {
+        let d = temp("partial");
+        make(&d, &["o/f/a.txt", "o/f/sub/b.txt"]);
+        // A pipe cannot be copied: the folder is left without it.
+        let pipe = d.join("o/f/sub/tubo");
+        assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+        fs::create_dir(d.join("dest")).unwrap();
+        let r = run_job(Kind::Copy, &[d.join("o/f")], &d.join("dest"), &[]);
+        assert!(r.out.done.is_empty() && r.out.errors.len() == 1);
+        assert_eq!(r.out.partial, [(d.join("o/f"), d.join("dest/f"))]);
+        // Into a folder that was there: nothing, as when all of it goes.
+        let r = run_job(Kind::Copy, &[d.join("o/f")], &d.join("dest"), &[(Choice::Replace, true)]);
+        assert_eq!((r.out.done.len(), r.out.partial.len()), (0, 0));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// A move on one disk counts one thing, however much there is inside.
+    #[cfg(unix)]
+    #[test]
+    fn ops_05_a_move_on_one_disk_is_not_walked() {
+        let d = temp("one-disk");
+        make(&d, &["o/f/a.txt", "o/f/b.txt", "o/c.txt", "dest/x.txt"]);
+        let r = run_job(Kind::Move, &[d.join("o/f"), d.join("o/c.txt")], &d.join("dest"), &[]);
+        assert_eq!((r.progress.files_total, r.progress.files_done, r.out.done.len()), (2, 2, 2));
+        fs::remove_dir_all(&d).unwrap();
+    }
+
     #[test]
     fn ops_10_moving_to_another_disk() {
         use std::os::unix::fs::MetadataExt;
@@ -1372,6 +1530,19 @@ mod tests {
         );
         assert_eq!(tree(&d.join("o")), Vec::<String>::new());
         assert_eq!(r.out.done.len(), 3);
+        // UND-03: a new folder that does not go in full: each thing that did.
+        #[cfg(unix)]
+        {
+            make(&d, &["o/n/a.txt", "o/n/sub/b.txt"]);
+            let pipe = d.join("o/n/tubo");
+            assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+            let r = run_job(Kind::Move, &[d.join("o/n")], &other, &[]);
+            let mut went = r.out.partial.clone();
+            went.sort();
+            assert_eq!(went, [(d.join("o/n/a.txt"), other.join("n/a.txt")), (d.join("o/n/sub"), other.join("n/sub"))]);
+            assert!(r.out.done.is_empty() && pipe.exists());
+            fs::remove_dir_all(d.join("o/n")).unwrap();
+        }
         fs::remove_dir_all(&d).unwrap();
         fs::remove_dir_all(&other).unwrap();
     }

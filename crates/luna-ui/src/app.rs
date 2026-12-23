@@ -1746,15 +1746,11 @@ impl App {
         // folder that was already there is left out: taking the folder back
         // would take what it had before too.
         let pairs = |back: bool| -> Vec<(PathBuf, PathBuf)> {
-            let whole = out.done.iter().filter(|d| !d.merged);
+            let whole = out.done.iter().filter(|d| !d.merged).map(|d| (&d.from, &d.to));
+            // And of a new folder that did not go in full, what did.
             whole
-                .map(|d| {
-                    if back {
-                        (d.to.clone(), d.from.clone())
-                    } else {
-                        (d.from.clone(), d.to.clone())
-                    }
-                })
+                .chain(out.partial.iter().map(|(from, to)| (from, to)))
+                .map(|(from, to)| if back { (to.clone(), from.clone()) } else { (from.clone(), to.clone()) })
                 .collect()
         };
         let step = |pairs| match request.kind {

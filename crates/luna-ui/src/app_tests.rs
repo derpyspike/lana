@@ -1117,6 +1117,30 @@ fn mnu_01_to_29_the_rows_of_a_files_menu_in_order() {
     }
 }
 
+/// UND-03: a folder copied in part is taken back whole, to the trash.
+#[cfg(unix)]
+#[test]
+fn und_03_undoing_a_copy_that_failed_in_part() {
+    let mut w = window("undo-parte", 2, &["f/a.txt", "dest/x.txt"]);
+    let pipe = w.dir.join("f/tubo");
+    assert!(std::process::Command::new("mkfifo").arg(&pipe).status().unwrap().success());
+    let request = Request {
+        kind: Kind::Copy,
+        sources: vec![w.dir.join("f")],
+        dest: w.dir.join("dest"),
+        lang: Lang::Es,
+        exact: Vec::new(),
+    };
+    let ctx = w.h.ctx.clone();
+    w.app_mut().start_job(&ctx, request, Purpose::Plain);
+    w.until_jobs_end();
+    assert!(w.dir.join("dest/f/a.txt").exists() && !w.app().problems.is_empty());
+    w.app_mut().problems.clear();
+    w.app_mut().undo(&ctx);
+    w.settle();
+    assert!(!w.dir.join("dest/f").exists() && w.dir.join("dest/x.txt").exists() && w.dir.join("f/a.txt").exists());
+}
+
 /// CLI-01: what each argument opens.
 #[test]
 fn cli_01_the_arguments() {
