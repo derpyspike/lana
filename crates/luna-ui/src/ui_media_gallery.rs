@@ -608,6 +608,7 @@ impl App {
         self.current_mark(&p, rect, e);
         self.ui_places_dot(&p, rect.shrink(6.0), e); // TAG-07
         self.ui_sync_mark(&p, rect.shrink(6.0), e); // SYN-10
+        self.ui_drive_mark(&p, rect.shrink(6.0), e); // TDV-13
         if self.renaming.as_ref().is_some_and(|r| r.path == e.path) {
             let h = self.ui_text() + 12.0;
             let field = Rect::from_min_max(pos2(rect.left(), rect.bottom() - h), rect.right_bottom());

@@ -25,6 +25,7 @@ pub mod run;
 pub mod secrets;
 pub mod share;
 pub mod syncthing;
+pub mod taildrive;
 pub mod tailscale;
 pub mod trashbin;
 pub mod watch;

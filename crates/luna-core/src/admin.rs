@@ -12,6 +12,11 @@
 //! It does nothing but the operations of [`Op`], each written as a list of
 //! separate fields with the paths after `--`, all of them absolute; what is
 //! not exactly that is refused.
+//!
+//! The same questions are asked of Tailscale's Taildrive (TDV), whose
+//! places are written `taildrive:///device/share/…`
+//! (`luna_platform::taildrive`): everything here takes both, and what is
+//! only for root's folders says so.
 
 use crate::i18n::{tr, Lang};
 use crate::jobs::{Answer, Choice, Conflict, Control, Done, Kind, Outcome, Request, Stat};
@@ -27,12 +32,63 @@ mod tests;
 
 /// ADM-01: what an administrator's path starts with.
 pub const PREFIX: &str = "admin://";
+/// TDV-01: what a place of Taildrive starts with.
+pub const DRIVE: &str = "taildrive://";
 
 // ---- paths (ADM-01 to 03) ----
 
-/// Is it `admin://…`?
+/// What the path starts with, when it is reached through [`Ops`].
+fn prefix(path: &Path) -> Option<&'static str> {
+    let bytes = path.as_os_str().as_encoded_bytes();
+    [PREFIX, DRIVE].into_iter().find(|p| bytes.starts_with(p.as_bytes()))
+}
+
+/// Is it `admin://…` or `taildrive://…`, reached through [`Ops`] and not
+/// as a file of the system?
 pub fn is(path: &Path) -> bool {
-    path.as_os_str().as_encoded_bytes().starts_with(PREFIX.as_bytes())
+    prefix(path).is_some()
+}
+
+/// Is it `taildrive://…`?
+pub fn is_drive(path: &Path) -> bool {
+    prefix(path) == Some(DRIVE)
+}
+
+/// The path as [`Ops`] take it: root's without its prefix, as the helper
+/// wants it; Taildrive's with it, or it could not be told from a local one.
+pub fn op_path(path: &Path) -> PathBuf {
+    if is_drive(path) {
+        clean(path)
+    } else {
+        local_part(path)
+    }
+}
+
+/// TDV-04: the list of devices and the devices themselves: nothing can be
+/// made, renamed, moved or deleted there, nor can a share itself.
+pub fn is_fixed_folder(path: &Path) -> bool {
+    is_drive(path) && drive_depth(path) < 2
+}
+
+/// TDV-04: a device or a share, which are not files of anybody.
+pub fn is_fixed(path: &Path) -> bool {
+    is_drive(path) && drive_depth(path) < 3
+}
+
+fn drive_depth(path: &Path) -> usize {
+    local_part(path).components().skip(1).count()
+}
+
+/// `local` (`/etc`) in the form of `dir`.
+fn like(dir: &Path, local: &Path) -> PathBuf {
+    match prefix(dir) {
+        Some(prefix) => {
+            let mut s = OsString::from(prefix);
+            s.push(clean_parts(local.components()).as_os_str());
+            PathBuf::from(s)
+        }
+        None => clean_parts(local.components()),
+    }
 }
 
 /// The components of a path with `.`, `..` and repeated slashes taken out
@@ -74,27 +130,20 @@ pub fn local_part(path: &Path) -> PathBuf {
 
 /// ADM-02: `/etc/ssl/` → `admin:///etc/ssl`; an administrator's path stays one.
 pub fn to_admin(path: &Path) -> PathBuf {
-    let local = if is(path) { local_part(path) } else { clean_parts(path.components()) };
-    let mut s = OsString::from("admin://");
-    s.push(local.as_os_str());
-    PathBuf::from(s)
+    like(Path::new(PREFIX), &local_part(path))
 }
 
 /// ADM-02, MOD-15: `admin:///etc//ssl/../x/` → `admin:///etc/x`; a local
 /// path is cleaned the same way.
 pub fn clean(path: &Path) -> PathBuf {
-    if is(path) {
-        to_admin(path)
-    } else {
-        clean_parts(path.components())
-    }
+    like(path, &local_part(path))
 }
 
 /// ADM-02: the folder above, in the same form; `None` at the root.
 pub fn parent(path: &Path) -> Option<PathBuf> {
     let local = local_part(path);
     let up = clean_parts(local.components()).parent()?.to_owned();
-    Some(if is(path) { to_admin(&up) } else { up })
+    Some(like(path, &up))
 }
 
 /// The last name of the path; empty at the root.
@@ -106,7 +155,7 @@ pub fn file_name(path: &Path) -> String {
 pub fn join(dir: &Path, name: &OsStr) -> PathBuf {
     let local = local_part(dir).join(name);
     if is(dir) {
-        to_admin(&local)
+        like(dir, &local)
     } else {
         local
     }
@@ -118,9 +167,10 @@ pub fn is_root(path: &Path) -> bool {
 }
 
 /// WIN-81: what the session keeps of a folder: the plain one, so that no
-/// password is asked for when Luna starts.
+/// password is asked for when Luna starts. A place of Taildrive stays what
+/// it is: without its prefix it would be another folder.
 pub fn for_session(path: &Path) -> PathBuf {
-    local_part(path)
+    op_path(path)
 }
 
 #[cfg(unix)]
@@ -143,7 +193,7 @@ fn plain_in_url(b: u8) -> bool {
 /// `admin:///root/mis%20cosas` or `file:///…`.
 pub fn url(path: &Path) -> String {
     let local = local_part(path);
-    let mut out = String::from(if is(path) { "admin://" } else { "file://" });
+    let mut out = String::from(prefix(path).unwrap_or("file://"));
     for &b in local.as_os_str().as_encoded_bytes() {
         if plain_in_url(b) {
             out.push(b as char);
@@ -176,16 +226,17 @@ fn unescape(text: &str) -> Vec<u8> {
 /// ADM-03: from a URL to a path: `file://` gives a local path, `admin:`
 /// with no host an administrator's one; anything else nothing.
 pub fn from_url(text: &str) -> Option<PathBuf> {
-    let (admin, rest) = match text.strip_prefix("admin:") {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix("file:")?),
+    let known = [PREFIX, DRIVE].into_iter().find_map(|p| Some((p, text.strip_prefix(&p[..p.len() - 2])?)));
+    let (prefix, rest) = match known {
+        Some((prefix, rest)) => (Some(prefix), rest),
+        None => (None, text.strip_prefix("file:")?),
     };
     // `//host/path` or `/path`; only an empty host (or localhost for files).
     let path = match rest.strip_prefix("//") {
         Some(after) => {
             let at = after.find('/').unwrap_or(after.len());
             let host = &after[..at];
-            if !(host.is_empty() || (!admin && host == "localhost")) {
+            if !(host.is_empty() || (prefix.is_none() && host == "localhost")) {
                 return None;
             }
             &after[at..]
@@ -197,7 +248,7 @@ pub fn from_url(text: &str) -> Option<PathBuf> {
         return None;
     }
     let local = PathBuf::from(os_from_bytes(unescape(path)));
-    Some(if admin { to_admin(&local) } else { clean(&local) })
+    Some(prefix.map_or_else(|| clean(&local), |p| like(Path::new(p), &local)))
 }
 
 // ---- what the helper is asked (ADM-08 to 13) ----
@@ -569,7 +620,10 @@ impl Failure {
                 Some(known) => tr(lang, known).to_string(),
                 None => self.text.clone(),
             },
-            _ => self.text.clone(),
+            _ => match crate::taildrive::TEXTS.iter().find(|t| **t == self.text) {
+                Some(known) => tr(lang, known).to_string(),
+                None => self.text.clone(),
+            },
         }
     }
 }
@@ -730,8 +784,8 @@ pub fn valid_name(name: &str) -> bool {
 
 /// OPS-25 in a folder of `ops`: `name` or the first free copy of it.
 pub fn free_name(ops: &dyn Ops, dir: &Path, name: &str, lang: Lang) -> String {
-    let local = local_part(dir);
-    unique_name_where(name, lang, |n| exists(ops, &local.join(n)))
+    let dir = op_path(dir);
+    unique_name_where(name, lang, |n| exists(ops, &dir.join(n)))
 }
 
 /// ADM-09: is there anything there? A broken link is; any error is not.
@@ -768,7 +822,7 @@ pub fn run(request: &Request, control: &Control, admin: &dyn Ops, local: &dyn Op
         control.update(|p| p.current = name.clone());
         match request.kind {
             Kind::Delete => {
-                if let Err(f) = ops.remove(&local_part(source)) {
+                if let Err(f) = ops.remove(&op_path(source)) {
                     job.out
                         .errors
                         .push(format!("{} «{name}»: {}", tr(job.lang, "No se pudo eliminar"), f.message(job.lang)));
@@ -824,7 +878,7 @@ impl Job<'_> {
     /// One source into the folder `dest` (OPS-10, Job::adminItem of 1.5.1).
     fn source(&mut self, ops: &dyn Ops, source: &Path, dest: &Path, moving: bool) {
         let name = file_name(source);
-        let (from, folder) = (local_part(source), local_part(dest));
+        let (from, folder) = (op_path(source), op_path(dest));
         let mut to = folder.join(&name);
         let mut to_shown = join(dest, OsStr::new(&name));
         // Already in that folder (by its real path, whatever the prefix).
@@ -859,7 +913,7 @@ impl Job<'_> {
         if at != folder.join(&name) {
             to_shown = join(dest, at.file_name().unwrap_or_default());
         }
-        let same_side = is(source) == is(dest);
+        let same_side = prefix(source) == prefix(dest);
         if self.item(ops, &from, &item, &at, moving, same_side) {
             self.out.done.push(Done {
                 from: source.to_owned(),

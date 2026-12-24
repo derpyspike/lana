@@ -82,6 +82,7 @@ one item not started is continuous integration on all three systems.
 - **LocalSend:** files and folders to and from the LocalSend apps of the same network, always encrypted. Receiving is off until you turn it on, and asks each time.
 - **Paperless-ngx:** its inbox, tags, correspondents and types as folders, with its search and previews; copy a document out, or drop a file in to upload it.
 - **Syncthing:** the folders it syncs are marked (up to date, syncing, conflict), and «Conflicts» shows both versions of each file so that you can keep one.
+- **Taildrive:** the folders your other Tailscale devices share, in the sidebar, and sharing one of yours from its menu. A file is only counted as copied once the other side has all of it.
 - **Taildrop:** send files to any device of your Tailscale network from their menu, searching the devices by name or address; what other devices send you lands in `~/Downloads/Taildrop` while Lana is open.
 - **niri and Noctalia:** a «Noctalia» theme that follows Noctalia's colours as they
   change (Lana adds a small template to Noctalia's settings when you pick it),
@@ -114,7 +115,7 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 871 tests
+cargo test    # 888 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,

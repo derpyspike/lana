@@ -14,6 +14,9 @@
 //! (`luna_platform::admin`); in the tests ([`Fake`]) the test's own folder
 //! as the plain user, with the pkexec command written down instead of run.
 //! Nothing elevated is ever started by a test.
+//!
+//! The places of Taildrive (`taildrive:///…`, TDV) go the same way, with
+//! Tailscale's server answering instead of the helper (`ui_drive.rs`).
 
 use super::*;
 use luna_core::admin::{self as adm, Failure, Item, Ops, Why};
@@ -162,10 +165,24 @@ const NOT_HERE: &str = "Eso no está disponible en una carpeta de administrador.
 /// CLI-02: an argument that is an administrator's folder.
 pub(super) fn is_admin_arg(arg: &Path) -> bool {
     let text = arg.to_string_lossy();
-    text.starts_with("admin:") && adm::from_url(&text).is_some_and(|p| adm::is(&p))
+    is_address(&text) && adm::from_url(&text).is_some_and(|p| adm::is(&p))
+}
+
+/// An address of root's folders or of Taildrive.
+fn is_address(text: &str) -> bool {
+    text.starts_with("admin:") || text.starts_with("taildrive:")
 }
 
 impl App {
+    /// ADM-23: what is said of what cannot be done here.
+    fn ui_admin_not_here(&self) -> &'static str {
+        self.t(if adm::is_drive(&self.path) {
+            "Eso no está disponible en Taildrive."
+        } else {
+            NOT_HERE
+        })
+    }
+
     /// At the end of the frame, for each act asked for.
     pub(super) fn ui_admin_act(&mut self, ctx: &egui::Context, act: Act) {
         match act {
@@ -194,13 +211,22 @@ impl App {
         self.ui_admin.later = addresses;
     }
 
-    /// The panel shows one of root's folders.
+    /// The panel shows one of root's folders, or a place of Taildrive.
     pub(super) fn ui_admin_here(&self) -> bool {
         adm::is(&self.path)
     }
 
-    /// Whatever does the operations: the helper, or the tests' stand-in.
+    /// Whatever does the operations of the panel's folder.
     pub(super) fn ui_admin_ops(&mut self) -> Arc<dyn Ops> {
+        self.ui_admin_ops_of(&self.path.clone())
+    }
+
+    /// Whatever does the operations of `path`: Taildrive, the helper, or
+    /// the tests' stand-in.
+    pub(super) fn ui_admin_ops_of(&mut self, path: &Path) -> Arc<dyn Ops> {
+        if adm::is_drive(path) {
+            return self.ui_drive_ops(None);
+        }
         if self.fake_bin.is_some() {
             let fake = self.ui_admin.fake.get_or_insert_with(|| {
                 Arc::new(Fake {
@@ -277,13 +303,13 @@ impl App {
             return false;
         }
         self.free = None; // PAN-06: not asked here
-        let ops = self.ui_admin_ops();
+        let ops = self.ui_admin_ops_of(path);
         let (generation, tx, ctx, lang) = (self.generation, self.tx.clone(), ctx.clone(), self.lang);
         let path = path.to_owned();
         std::thread::spawn(move || {
             let started = Instant::now();
             let result = ops
-                .list(&adm::local_part(&path))
+                .list(&adm::op_path(&path))
                 .map(|items| items.iter().map(|i| i.entry(&path)).collect())
                 .map_err(|f| f.message(lang));
             let took = started.elapsed();
@@ -307,12 +333,12 @@ impl App {
         if !adm::is(path) {
             return false;
         }
-        let ops = self.ui_admin_ops();
+        let ops = self.ui_admin_ops_of(path);
         let (generation, tx, ctx, lang) = (self.generation, self.tx.clone(), ctx.clone(), self.lang);
         let path = path.to_owned();
         std::thread::spawn(move || {
             let result = ops
-                .list(&adm::local_part(&path))
+                .list(&adm::op_path(&path))
                 .map(|items| items.iter().map(|i| i.entry(&path)).collect())
                 .map_err(|f| f.message(lang));
             if tx.send(Msg::Sub { generation, path, result }).is_ok() {
@@ -330,7 +356,8 @@ impl App {
             return None;
         }
         Some(if adm::is_root(path) {
-            self.t("/ (administrador)").to_string()
+            let name = if adm::is_drive(path) { "Taildrive" } else { "/ (administrador)" };
+            self.t(name).to_string()
         } else {
             adm::file_name(path)
         })
@@ -342,17 +369,18 @@ impl App {
         if !self.ui_admin_here() {
             return None;
         }
+        let drive = adm::is_drive(&self.path);
+        let mut at = PathBuf::from(if drive { "taildrive:///" } else { "admin:///" });
         let mut out = vec![Crumb {
-            label: self.t("Administrador").to_string(),
-            path: adm::to_admin(Path::new("/")),
-            icon: Some("lock"),
+            label: self.t(if drive { "Taildrive" } else { "Administrador" }).to_string(),
+            path: at.clone(),
+            icon: Some(if drive { "network" } else { "lock" }),
         }];
-        let mut at = PathBuf::from("/");
         for part in adm::local_part(&self.path).components().skip(1) {
             at.push(part);
             out.push(Crumb {
                 label: part.as_os_str().to_string_lossy().into_owned(),
-                path: adm::to_admin(&at),
+                path: at.clone(),
                 icon: None,
             });
         }
@@ -368,11 +396,11 @@ impl App {
     /// ADM-20, WIN-97: `admin:///ruta` typed in the path bar (or given to
     /// the program) goes there; nothing is mounted first.
     pub(super) fn ui_admin_typed(&mut self, ctx: &egui::Context, typed: &str) -> bool {
-        if !typed.starts_with("admin:") {
+        if !is_address(typed) {
             return false;
         }
         match adm::from_url(typed).filter(|p| adm::is(p)) {
-            Some(path) if elev::SUPPORTED => self.go(ctx, path),
+            Some(path) if elev::SUPPORTED || adm::is_drive(&path) => self.go(ctx, path),
             Some(_) => self.not_yet(),
             None => self.note = Some(format!("{typed}: {}", self.t("Ese nombre no vale."))),
         }
@@ -393,6 +421,16 @@ impl App {
         }
         if !self.ui_admin_here() {
             return Some(act);
+        }
+        // TDV-04: devices and shares are looked at, copied and no more.
+        let stays = match &act {
+            A::NewFolder | A::NewFile | A::Paste => adm::is_fixed_folder(&self.path),
+            A::Cut | A::Rename | A::TrashSelected | A::DeleteForGood => self.selected().iter().any(|e| adm::is_fixed(&e.path)),
+            _ => false,
+        };
+        if stays {
+            self.note = Some(self.t(luna_core::taildrive::FIXED).to_string());
+            return None;
         }
         match act {
             // PAN-25: files open as read-only copies; folders as always.
@@ -424,13 +462,9 @@ impl App {
                 }
                 None
             }
-            // PAN-87: the paths without `admin://`.
+            // PAN-87: the paths without `admin://`; Taildrive's with it.
             A::CopyPaths => {
-                let paths: Vec<String> = self
-                    .selected()
-                    .iter()
-                    .map(|e| adm::local_part(&e.path).to_string_lossy().into_owned())
-                    .collect();
+                let paths: Vec<String> = self.selected().iter().map(|e| adm::op_path(&e.path).to_string_lossy().into_owned()).collect();
                 ctx.copy_text(paths.join("\n"));
                 None
             }
@@ -444,11 +478,11 @@ impl App {
             }
             // PAN-80: several at once would be the batch rename (PAN-96).
             A::Rename if self.selection.len() > 1 => {
-                self.note = Some(self.t(NOT_HERE).to_string());
+                self.note = Some(self.ui_admin_not_here().to_string());
                 None
             }
             A::Link => {
-                self.note = Some(self.t(NOT_HERE).to_string());
+                self.note = Some(self.ui_admin_not_here().to_string());
                 None
             }
             // PAN-27: Space previews a copy of one file.
@@ -491,16 +525,32 @@ impl App {
     /// with the same window (progress, conflicts, problems) and no undo
     /// (OPS-71). `false` for any other job.
     pub(super) fn ui_admin_job(&mut self, ctx: &egui::Context, request: &Request) -> bool {
-        let touches = adm::is(&request.dest) || request.sources.iter().chain(&request.exact).any(|p| adm::is(p));
-        if !touches {
+        let all = || std::iter::once(&request.dest).chain(&request.sources).chain(&request.exact);
+        if !all().any(|p| adm::is(p)) {
             return false;
         }
-        if !elev::SUPPORTED {
+        let drive = all().any(|p| adm::is_drive(p));
+        let root = all().any(|p| adm::is(p) && !adm::is_drive(p));
+        if root && !elev::SUPPORTED {
             self.not_yet();
             return true;
         }
-        let ops = self.ui_admin_ops();
+        if root && drive {
+            let text = "Entre Taildrive y una carpeta de administrador no se copia: pásalo antes por una carpeta normal.";
+            self.note = Some(self.t(text).to_string());
+            return true;
+        }
+        let takes = matches!(request.kind, Kind::Move | Kind::Delete);
+        if (request.kind != Kind::Delete && adm::is_fixed_folder(&request.dest)) || (takes && request.sources.iter().any(|p| adm::is_fixed(p))) {
+            self.note = Some(self.t(luna_core::taildrive::FIXED).to_string()); // TDV-04
+            return true;
+        }
         let control = Arc::new(Control::default());
+        let ops = if drive {
+            self.ui_drive_ops(Some(control.clone()))
+        } else {
+            self.ui_admin_ops_of(Path::new(adm::PREFIX))
+        };
         let (ask_tx, asks) = channel::<(Conflict, Sender<Answer>)>();
         let (over_tx, over) = channel();
         let (job, shared, ctx) = (request.clone(), control.clone(), ctx.clone());
@@ -565,7 +615,7 @@ impl App {
         std::thread::spawn(move || {
             let base = tr(lang, if folder { "Nueva carpeta" } else { "Archivo nuevo.txt" });
             let name = adm::free_name(&*ops, &at, base, lang);
-            let local = adm::local_part(&at).join(&name);
+            let local = adm::op_path(&at).join(&name);
             let made = if folder { ops.make_dir(&local) } else { ops.make_file(&local) };
             let result = made.map(|()| adm::join(&at, std::ffi::OsStr::new(&name)));
             if tx.send(Done::Made { at, folder, result }).is_ok() {
@@ -585,10 +635,10 @@ impl App {
             return;
         }
         let Some(at) = adm::parent(&path) else { return };
-        let ops = self.ui_admin_ops();
+        let ops = self.ui_admin_ops_of(&path);
         let (tx, ctx, name) = (self.ui_admin.tx.clone(), ctx.clone(), name.to_string());
         std::thread::spawn(move || {
-            let from = adm::local_part(&path);
+            let from = adm::op_path(&path);
             let to = from.with_file_name(&name);
             let result = ops.rename(&from, &to).map(|()| adm::join(&at, std::ffi::OsStr::new(&name)));
             if tx.send(Done::Renamed { at, from: path, result }).is_ok() {
@@ -604,6 +654,11 @@ impl App {
         if files.is_empty() {
             return;
         }
+        let size = |p: &PathBuf| self.shown.iter().find(|e| &e.path == p).and_then(|e| e.size).unwrap_or(0);
+        if preview && adm::is_drive(&files[0]) && size(&files[0]) > super::ui_drive::MOST_PREVIEW {
+            self.note = Some(self.t("Es muy grande para traerlo solo a mirarlo: ábrelo o cópialo.").to_string()); // TDV-08
+            return;
+        }
         self.note = Some(match files.as_slice() {
             [one] => self.t("Copiando «%1» para abrirlo…").replace("%1", &adm::file_name(one)),
             many => self.t("Copiando %1 archivos para abrirlos…").replace("%1", &many.len().to_string()),
@@ -613,7 +668,7 @@ impl App {
             Some(_) => self.settings_file.as_deref().and_then(Path::parent).map(|d| d.join("copias")),
             None => luna_platform::private::members_root(),
         };
-        let ops = self.ui_admin_ops();
+        let ops = self.ui_admin_ops_of(&files[0]);
         let (tx, ctx, lang) = (self.ui_admin.tx.clone(), ctx.clone(), self.lang);
         std::thread::spawn(move || {
             let (mut copies, mut errors) = (Vec::new(), Vec::new());
@@ -621,7 +676,7 @@ impl App {
                 None => errors.push(tr(lang, "No hay sitio para la copia temporal.").to_string()),
                 Some(dir) => {
                     for file in &files {
-                        match elev::read_only_copy(&*ops, &adm::local_part(file), &dir) {
+                        match elev::read_only_copy(&*ops, &adm::op_path(file), &dir) {
                             Ok(copy) => copies.push(copy),
                             Err(f) => errors.push(format!("«{}»: {}", adm::file_name(file), f.message(lang))),
                         }
@@ -644,10 +699,12 @@ impl App {
             self.note = None;
             return;
         }
-        self.note = Some(
-            self.t("Abierto como copia de solo lectura: lo que cambies no llega a la carpeta de administrador.")
-                .to_string(),
-        );
+        let text = if adm::is_drive(&self.path) {
+            "Abierto como copia de solo lectura: lo que cambies no llega a Taildrive."
+        } else {
+            "Abierto como copia de solo lectura: lo que cambies no llega a la carpeta de administrador."
+        };
+        self.note = Some(self.t(text).to_string());
         if preview {
             self.ui_media_preview_copy(ctx, Entry::read(&copies[0]));
             return;
@@ -674,7 +731,7 @@ impl App {
             i.consume_key(egui::Modifiers::SHIFT, Key::F4) || i.consume_key(egui::Modifiers::ALT, Key::Enter) || i.consume_key(egui::Modifiers::COMMAND, Key::D)
         });
         if blocked {
-            self.note = Some(self.t(NOT_HERE).to_string());
+            self.note = Some(self.ui_admin_not_here().to_string());
         }
         false
     }
@@ -709,7 +766,8 @@ impl App {
         }
         self.ui_search_item_reveal(ui, e);
         self.menu_line(ui);
-        if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", true) {
+        let ours = !picked.iter().any(|p| adm::is_fixed(&p.path)); // TDV-04
+        if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", ours) {
             self.acts.push(super::Act::Cut);
         }
         if self.menu_row(ui, "copy", self.t("Copiar"), "Ctrl+C", true) {
@@ -717,7 +775,7 @@ impl App {
         }
         if one && all_dirs {
             let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
-            if self.menu_row(ui, "paste", self.t("Pegar dentro"), "", files) {
+            if self.menu_row(ui, "paste", self.t("Pegar dentro"), "", files && !adm::is_fixed_folder(&e.path)) {
                 self.acts.push(super::Act::PasteInto);
             }
         }
@@ -727,10 +785,10 @@ impl App {
         self.menu_line(ui);
         self.ui_open_copy_to_menu(ui, picked.iter().map(|p| p.path.clone()).collect());
         self.menu_line(ui);
-        if one && self.menu_row(ui, "edit", self.t("Renombrar…"), "F2", true) {
+        if one && self.menu_row(ui, "edit", self.t("Renombrar…"), "F2", ours) {
             self.acts.push(super::Act::Rename);
         }
-        if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", true) {
+        if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", ours) {
             self.acts.push(super::Act::DeleteForGood);
         }
         true
@@ -781,7 +839,7 @@ impl App {
         }
         self.undo_rows(ui);
         self.menu_line(ui);
-        let here = self.error.is_none();
+        let here = self.error.is_none() && !adm::is_fixed_folder(&self.path);
         if self.menu_row(ui, "newfolder", self.t("Nueva carpeta"), "Ctrl+Mayús+N", here) {
             self.acts.push(super::Act::NewFolder);
         }
@@ -794,12 +852,12 @@ impl App {
         }
         self.menu_line(ui);
         if self.menu_row(ui, "copy", self.t("Copiar ruta de la carpeta"), "", true) {
-            ui.ctx().copy_text(adm::local_part(&self.path).to_string_lossy().into_owned());
+            ui.ctx().copy_text(adm::op_path(&self.path).to_string_lossy().into_owned());
         }
         if self.menu_row(ui, "refresh", self.t("Actualizar"), "F5", true) {
             self.acts.push(super::Act::Reload);
         }
-        if self.menu_row(ui, "unlock", self.t("Salir del modo administrador"), "", true) {
+        if !adm::is_drive(&self.path) && self.menu_row(ui, "unlock", self.t("Salir del modo administrador"), "", true) {
             self.acts.push(super::Act::UiAdmin(Act::Leave));
         }
         if self.menu_row(ui, "check", self.t("Seleccionar todo"), "Ctrl+A", true) {
@@ -823,7 +881,7 @@ impl App {
     /// 24 px below the middle: «Abrir como administrador» for a local one
     /// that cannot be read or entered; «Volver a intentarlo» for root's.
     pub(super) fn ui_admin_button(&mut self, ui: &mut egui::Ui, area: Rect) {
-        if !elev::SUPPORTED || self.error.is_none() {
+        if self.error.is_none() || !(elev::SUPPORTED || adm::is_drive(&self.path)) {
             return;
         }
         let text = if self.ui_admin_here() {

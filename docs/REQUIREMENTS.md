@@ -921,6 +921,21 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 - **SHR-07** Pictures, sound, video and plain text are shown by the browser; the rest, also web pages, are only saved. Parts of a file (`Range`) can be asked for, with an `ETag` so that a download only goes on with the same file. No page runs anything (CSP). At most 5000 rows in a page, which says how many more there are; one folder read at a time. At most 32 connections, 12 from one address, 16 KB of headers and some 10 s to send them; when they are full, those that have not shown the link give way.
 - **SHR-08** The window has the QR code of the link, always dark on white, and what has been taken: how many, the last and by which address. Closed, the folder goes on being shared and a button in the status bar opens it again. «Dejar de compartir» or closing Lana cuts also what is under way.
 
+### Taildrive (TDV) *(Lana)*
+
+- **TDV-01** Its places are `taildrive:///device/share/…`, reached by asking Tailscale's own WebDAV server on this computer (`100.100.100.100:8080`), never through GVFS nor a proxy. What this device may do is read from `tailscale status` (`drive:access`, `drive:share`) when Lana starts and each minute.
+- **TDV-02** «Taildrive» under «Red» in the sidebar, only with `drive:access`, and not in the file chooser. The address can also be typed or given to the program. With nobody sharing, the empty list says so.
+- **TDV-03** The devices that share something, then their shares, then folders. Listings are asked on a thread; a name in them that is not one name (`..`, one with `/`) is left out. A failure is told in words, with «Volver a intentarlo».
+- **TDV-04** Devices and shares are only looked at and copied: nothing is made beside them, and they are not renamed, moved or deleted.
+- **TDV-05** A file goes up under a name of its own (`.lana-….part`), its size is asked of the server, and only then it gets its name, never another's place. A move takes the original away after that. Links and what is not a regular file do not go, and it is said.
+- **TDV-06** A file comes down the same way: whole or not at all, with its date. Dates and permissions are not kept going up: WebDAV has none to give.
+- **TDV-07** Cancelling stops in the middle of a file; one that sends nothing for 60 s is given up.
+- **TDV-08** Files open and are previewed (Space) as read-only copies, as an administrator's; over 200 MB Space does not bring it. No trash: deleting always asks. No undo. Between Taildrive and an administrator's folder nothing is copied directly. The search is by name.
+- **TDV-10** «Compartir con Taildrive…» in the menu of a folder of the disk, with `drive:share`: says who will be able to do what and for how long, and proposes a name Tailscale takes (lower-case letters without accents, digits, `_`, spaces, parentheses) that no other share has. Read back from `tailscale drive list`.
+- **TDV-11** Never the home folder, what contains it, or where keys and passwords are (`.ssh`, `.gnupg`, `.config`, `.mozilla`, keyrings, `.password-store`), also when a link leads there.
+- **TDV-12** The same row of a folder already shared opens the window that stops it; Intro does not.
+- **TDV-13** A shared folder has a mark at the lower right of its icon.
+
 ### LocalSend (LSD) *(Lana)*
 
 - **LSD-01** «Enviar con LocalSend…» in the menu of files and folders, several at once; not in the trash nor as administrator. Of a folder, all its files with their paths; links inside it are left out, and so are empty folders. At most 10,000 files, and when receiving 1000 folders.
@@ -1466,6 +1481,8 @@ In the Trash it only has «Vaciar papelera» (without confirmation). Elsewhere:
 | MNU-55 | Mostrar archivos ocultos (Show hidden files) (Ctrl+H), with check mark | always | [C] |
 | | — | not V, not admin | |
 | MNU-56 | Añadir carpeta a marcadores (Add folder to bookmarks) (Ctrl+D) · Propiedades de la carpeta (Folder properties) | not V, not admin | [C] |
+
+- **MNU-90** *(Lana)* The menus of items and of the folder scroll when they are longer than the window; the arrows bring the row they reach into sight.
 
 **Windows:** MNU-44, 45, 46 and 49: do not apply. Permissions and Owner are replaced by Attributes and Owner (`GetNamedSecurityInfo`).
 

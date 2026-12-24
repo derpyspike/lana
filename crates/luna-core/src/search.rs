@@ -409,7 +409,7 @@ pub fn by_name_as_admin(request: &Request, ops: &dyn crate::admin::Ops, lang: La
     let matcher = Matcher::new(&request.pattern);
     let stopped = || cancel.load(Ordering::Relaxed);
     let skipped = |path: &Path| request.skip.iter().any(|s| path.starts_with(s));
-    let root = admin::local_part(&request.root);
+    let root = admin::op_path(&request.root);
     let skip_none = skipped(&root);
     let mut out = Batches::new(deliver);
     let mut queue = VecDeque::from([root.clone()]);
@@ -428,7 +428,7 @@ pub fn by_name_as_admin(request: &Request, ops: &dyn crate::admin::Ops, lang: La
             }
             Err(_) => continue,
         };
-        let shown = admin::to_admin(&dir);
+        let shown = if admin::is_drive(&dir) { dir.clone() } else { admin::to_admin(&dir) };
         for item in items {
             if out.full() {
                 break;

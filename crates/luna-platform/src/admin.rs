@@ -135,7 +135,7 @@ fn item_of(path: &Path) -> io::Result<Item> {
 
 /// A rename that never replaces: at once where the system can (Linux),
 /// looking first elsewhere.
-fn rename_to_free(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn rename_to_free(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     {
         use rustix::fs::{renameat_with, RenameFlags, CWD};

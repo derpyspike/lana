@@ -322,6 +322,7 @@ enum Act {
     UiSync(ui_sync::Act),
     UiPaper(ui_paper::Act),
     UiShare(ui_share::Act),
+    UiDrive(ui_drive::Act),
     UiSearch(ui_search::Act),
     UiMedia(ui_media::Act),
     UiTools(ui_tools::Act),
@@ -603,6 +604,7 @@ pub struct App {
     ui_sync: ui_sync::State,
     ui_paper: ui_paper::State,
     ui_share: ui_share::State,
+    ui_drive: ui_drive::State,
     ui_localsend: ui_localsend::State,
     ui_places: ui_places::State,
     ui_search: ui_search::State,
@@ -634,6 +636,14 @@ pub(super) fn start_place(arg: &Path) -> Option<(PathBuf, Option<PathBuf>)> {
     let dir = std::fs::canonicalize(parent).ok()?;
     let file = dir.join(name);
     Some((dir, Some(file)))
+}
+
+/// MNU-90: a menu longer than the window scrolls; its last rows were out of
+/// reach.
+fn menu_scroll<R>(ui: &mut egui::Ui, rows: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let most = ui.ctx().content_rect().height() - 24.0;
+    ui.set_max_height(most); // the toolkit gives a menu 400
+    egui::ScrollArea::vertical().max_height(most).show(ui, rows).inner
 }
 
 impl App {
@@ -804,6 +814,7 @@ impl App {
             ui_sync: Default::default(),
             ui_paper: Default::default(),
             ui_share: Default::default(),
+            ui_drive: Default::default(),
             ui_localsend: Default::default(),
             ui_places: Default::default(),
             ui_search: Default::default(),
@@ -1598,6 +1609,7 @@ impl App {
                 Act::UiSync(act) => self.ui_sync_act(ctx, act),
                 Act::UiPaper(act) => self.ui_paper_act(ctx, act),
                 Act::UiShare(act) => self.ui_share_act(ctx, act),
+                Act::UiDrive(act) => self.ui_drive_act(ctx, act),
                 Act::UiSearch(act) => self.ui_search_act(ctx, act),
                 Act::UiMedia(act) => self.ui_media_act(ctx, act),
                 Act::UiTools(act) => self.ui_tools_act(ctx, act),
@@ -2400,6 +2412,7 @@ impl App {
             || self.ui_remote_keys(ctx)
             || self.ui_paper_keys()
             || self.ui_share_keys()
+            || self.ui_drive_keys()
             || self.ui_localsend_keys(ctx)
         {
             return;
@@ -2707,6 +2720,9 @@ impl App {
             );
         }
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::MenuItem, enabled, text));
+        if resp.gained_focus() {
+            resp.scroll_to_me(None); // the arrows reach the rows out of sight
+        }
         let clicked = resp.clicked();
         if clicked {
             ui.close();
@@ -3618,6 +3634,7 @@ impl App {
             self.ui_places_sidebar(ui, &mut target, &mut dropping);
 
             self.ui_remote_sidebar(ui, &mut target); // «Red» (ui_remote.rs)
+            self.ui_drive_sidebar(ui, &mut target); // TDV-02
             self.ui_paper_sidebar(ui, &mut target);
             self.ui_places_side_rest(ui, &mut dropping);
         });
@@ -3769,46 +3786,49 @@ impl App {
         // MNU-41, the part of it there is.
         let popup = self.key_menu_popup(egui::Popup::context_menu(&empty), None, empty.rect);
         let shown = popup.show(|ui| {
-            self.menu_size(ui);
-            if self.ui_places_trash_folder_menu(ui) || self.ui_paper_folder_menu(ui) || self.ui_admin_folder_menu(ui) {
-                return; // OPS-80: in the trash, only «Vaciar papelera»; ADM-22
-            }
-            self.undo_rows(ui);
-            self.menu_line(ui);
-            let here = !self.ui_places_no_new();
-            if self.menu_row(ui, "newfolder", self.t("Nueva carpeta"), "Ctrl+Mayús+N", here) {
-                self.acts.push(Act::NewFolder);
-            }
-            if self.menu_row(ui, "file", self.t("Nuevo archivo vacío"), "", here) {
-                self.acts.push(Act::NewFile);
-            }
-            let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
-            let paper = self.ui_paper_here();
-            if self.menu_row(ui, "paste", self.t("Pegar"), "Ctrl+V", (here || paper) && files) {
-                self.acts.push(Act::Paste);
-            }
-            self.menu_line(ui);
-            self.ui_open_terminal_row(ui);
-            if self.menu_row(ui, "copy", self.t("Copiar la ruta de la carpeta"), "", true) {
-                ui.ctx().copy_text(self.path.to_string_lossy().into_owned());
-            }
-            self.ui_open_folder_omarchy_rows(ui);
-            if self.menu_row(ui, "refresh", self.t("Actualizar"), "F5", true) {
-                self.acts.push(Act::Reload);
-            }
-            if self.menu_row(ui, "check", self.t("Seleccionar todo"), "Ctrl+A", true) {
-                self.acts.push(Act::SelectAll);
-            }
-            self.ui_open_folder_menu(ui);
-            self.ui_places_folder_menu(ui);
-            if here {
-                let folder = self.path.clone();
-                self.ui_share_row(ui, &folder); // SHR-01
-            }
-            self.ui_admin_folder_rows(ui);
-            self.ui_search_folder_menu(ui);
-            self.ui_media_folder_menu(ui);
-            self.ui_tools_folder_menu(ui);
+            menu_scroll(ui, |ui| {
+                self.menu_size(ui);
+                if self.ui_places_trash_folder_menu(ui) || self.ui_paper_folder_menu(ui) || self.ui_admin_folder_menu(ui) {
+                    return; // OPS-80: in the trash, only «Vaciar papelera»; ADM-22
+                }
+                self.undo_rows(ui);
+                self.menu_line(ui);
+                let here = !self.ui_places_no_new();
+                if self.menu_row(ui, "newfolder", self.t("Nueva carpeta"), "Ctrl+Mayús+N", here) {
+                    self.acts.push(Act::NewFolder);
+                }
+                if self.menu_row(ui, "file", self.t("Nuevo archivo vacío"), "", here) {
+                    self.acts.push(Act::NewFile);
+                }
+                let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
+                let paper = self.ui_paper_here();
+                if self.menu_row(ui, "paste", self.t("Pegar"), "Ctrl+V", (here || paper) && files) {
+                    self.acts.push(Act::Paste);
+                }
+                self.menu_line(ui);
+                self.ui_open_terminal_row(ui);
+                if self.menu_row(ui, "copy", self.t("Copiar la ruta de la carpeta"), "", true) {
+                    ui.ctx().copy_text(self.path.to_string_lossy().into_owned());
+                }
+                self.ui_open_folder_omarchy_rows(ui);
+                if self.menu_row(ui, "refresh", self.t("Actualizar"), "F5", true) {
+                    self.acts.push(Act::Reload);
+                }
+                if self.menu_row(ui, "check", self.t("Seleccionar todo"), "Ctrl+A", true) {
+                    self.acts.push(Act::SelectAll);
+                }
+                self.ui_open_folder_menu(ui);
+                self.ui_places_folder_menu(ui);
+                if here {
+                    let folder = self.path.clone();
+                    self.ui_share_row(ui, &folder); // SHR-01
+                    self.ui_drive_row(ui, &folder); // TDV-10
+                }
+                self.ui_admin_folder_rows(ui);
+                self.ui_search_folder_menu(ui);
+                self.ui_media_folder_menu(ui);
+                self.ui_tools_folder_menu(ui);
+            })
         });
         self.key_menu_shown(None, shown.is_some());
         match self.view {
@@ -3839,6 +3859,8 @@ impl App {
             }
             let text = if self.filter.has_text() {
                 "Nada coincide con el filtro."
+            } else if self.path == Path::new("taildrive:///") {
+                "Ninguno de tus dispositivos comparte nada todavía."
             } else {
                 "Esta carpeta está vacía."
             };
@@ -3881,7 +3903,7 @@ impl App {
             // DND-01: out to the system where it can be, so that it can be
             // let go on other programs too.
             // PLX-06: not out while a document is not here yet.
-            let here = self.ui_paper_missing(&paths).is_empty() && !paths.iter().any(|p| Self::ui_paper_is_place(p));
+            let here = self.ui_paper_missing(&paths).is_empty() && !paths.iter().any(|p| Self::ui_paper_is_place(p) || luna_core::admin::is_drive(p));
             self.system_drag = here && self.dnd.as_ref().is_some_and(|dnd| dnd.start_drag(&paths));
             self.let_go = self.system_drag;
             self.dragging = Some(paths);
@@ -3901,74 +3923,77 @@ impl App {
         }
         let popup = self.key_menu_popup(egui::Popup::context_menu(resp), Some(&e.path), resp.rect);
         let shown = popup.show(|ui| {
-            self.menu_size(ui);
-            if self.ui_places_trash_item_menu(ui) || self.ui_paper_item_menu(ui) || self.ui_admin_item_menu(ui, e) {
-                return; // OPS-80: what the trash's items offer; OPS-82
-            }
-            let one = self.selection.len() == 1;
-            if !self.ui_open_open_row(ui) && self.menu_row(ui, "open", self.t("Abrir"), "Intro", true) {
-                self.acts.push(Act::OpenSelected);
-            }
-            if one && e.is_dir {
-                if self.menu_row(ui, "newtab", self.t("Abrir en pestaña nueva"), "Ctrl+Intro", true) {
-                    self.acts.push(Act::NewTab(e.path.clone()));
+            menu_scroll(ui, |ui| {
+                self.menu_size(ui);
+                if self.ui_places_trash_item_menu(ui) || self.ui_paper_item_menu(ui) || self.ui_admin_item_menu(ui, e) {
+                    return; // OPS-80: what the trash's items offer; OPS-82
                 }
-                if self.menu_row(ui, "split", self.t("Abrir en el otro panel"), "", true) {
-                    self.acts.push(Act::OpenInOther(e.path.clone()));
+                let one = self.selection.len() == 1;
+                if !self.ui_open_open_row(ui) && self.menu_row(ui, "open", self.t("Abrir"), "Intro", true) {
+                    self.acts.push(Act::OpenSelected);
                 }
-            }
-            // MNU-05 to 09, 13, 14: the rest of what opens.
-            self.ui_open_after_open(ui);
-            self.ui_search_item_dupes(ui, e);
-            self.ui_admin_item_rows(ui, e);
-            self.ui_tools_item_open_rows(ui, e);
-            self.menu_line(ui);
-            let ours = !self.ui_paper_here(); // PLX-09
-            if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", ours && !self.in_trash()) {
-                self.acts.push(Act::Cut);
-            }
-            if self.menu_row(ui, "copy", self.t("Copiar"), "Ctrl+C", true) {
-                self.acts.push(Act::Copy);
-            }
-            let folder = one && ours && e.is_dir && !self.in_trash();
-            let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
-            if folder && self.menu_row(ui, "paste", self.t("Pegar dentro"), "", files) {
-                self.acts.push(Act::PasteInto);
-            }
-            if self.menu_row(ui, "crumbs", self.t("Copiar la ruta"), "Ctrl+Mayús+C", true) {
-                self.acts.push(Act::CopyPaths);
-            }
-            self.ui_search_item_reveal(ui, e);
-            self.ui_places_item_marks(ui, e);
-            // MNU-21: «Mover a ▸» and «Copiar a ▸», after a line.
-            self.ui_open_item_menu(ui, e);
-            self.menu_line(ui);
-            // MNU-22: several at once, in batch (REN-01).
-            let rename = if one { "Renombrar…" } else { "Renombrar en lote…" };
-            if self.menu_row(ui, "edit", self.t(rename), "F2", ours && !self.in_trash()) {
-                self.acts.push(Act::Rename);
-            }
-            if self.menu_row(ui, "trash", self.t("Mover a la papelera"), "Supr", ours) {
-                self.acts.push(Act::TrashSelected);
-            }
-            if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", ours) {
-                self.acts.push(Act::DeleteForGood);
-            }
-            // MNU-23 to 28.
-            self.menu_line(ui);
-            self.ui_tools_item_file_rows(ui, e);
-            self.ui_sync_menu(ui, e); // SYN-13
-            if self.menu_row(ui, "open", self.t("Crear enlace"), "", !self.ui_places_no_new()) {
-                self.acts.push(Act::Link);
-            }
-            self.ui_places_item_bookmark(ui, e);
-            if folder && !self.ui_places_virtual_here() {
-                self.ui_share_row(ui, &e.path); // SHR-01
-            }
-            self.ui_localsend_row(ui); // LSD-01
-            self.ui_media_item_menu(ui, e);
-            self.ui_tools_item_git(ui, e); // MNU-36
-            self.ui_open_item_menu_end(ui);
+                if one && e.is_dir {
+                    if self.menu_row(ui, "newtab", self.t("Abrir en pestaña nueva"), "Ctrl+Intro", true) {
+                        self.acts.push(Act::NewTab(e.path.clone()));
+                    }
+                    if self.menu_row(ui, "split", self.t("Abrir en el otro panel"), "", true) {
+                        self.acts.push(Act::OpenInOther(e.path.clone()));
+                    }
+                }
+                // MNU-05 to 09, 13, 14: the rest of what opens.
+                self.ui_open_after_open(ui);
+                self.ui_search_item_dupes(ui, e);
+                self.ui_admin_item_rows(ui, e);
+                self.ui_tools_item_open_rows(ui, e);
+                self.menu_line(ui);
+                let ours = !self.ui_paper_here(); // PLX-09
+                if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", ours && !self.in_trash()) {
+                    self.acts.push(Act::Cut);
+                }
+                if self.menu_row(ui, "copy", self.t("Copiar"), "Ctrl+C", true) {
+                    self.acts.push(Act::Copy);
+                }
+                let folder = one && ours && e.is_dir && !self.in_trash();
+                let files = self.clip.is_some() || self.system_clip.as_mut().is_some_and(|clip| !clip.files().is_empty());
+                if folder && self.menu_row(ui, "paste", self.t("Pegar dentro"), "", files) {
+                    self.acts.push(Act::PasteInto);
+                }
+                if self.menu_row(ui, "crumbs", self.t("Copiar la ruta"), "Ctrl+Mayús+C", true) {
+                    self.acts.push(Act::CopyPaths);
+                }
+                self.ui_search_item_reveal(ui, e);
+                self.ui_places_item_marks(ui, e);
+                // MNU-21: «Mover a ▸» and «Copiar a ▸», after a line.
+                self.ui_open_item_menu(ui, e);
+                self.menu_line(ui);
+                // MNU-22: several at once, in batch (REN-01).
+                let rename = if one { "Renombrar…" } else { "Renombrar en lote…" };
+                if self.menu_row(ui, "edit", self.t(rename), "F2", ours && !self.in_trash()) {
+                    self.acts.push(Act::Rename);
+                }
+                if self.menu_row(ui, "trash", self.t("Mover a la papelera"), "Supr", ours) {
+                    self.acts.push(Act::TrashSelected);
+                }
+                if self.menu_row(ui, "cancel", self.t("Eliminar definitivamente"), "Mayús+Supr", ours) {
+                    self.acts.push(Act::DeleteForGood);
+                }
+                // MNU-23 to 28.
+                self.menu_line(ui);
+                self.ui_tools_item_file_rows(ui, e);
+                self.ui_sync_menu(ui, e); // SYN-13
+                if self.menu_row(ui, "open", self.t("Crear enlace"), "", !self.ui_places_no_new()) {
+                    self.acts.push(Act::Link);
+                }
+                self.ui_places_item_bookmark(ui, e);
+                if folder && !self.ui_places_virtual_here() {
+                    self.ui_share_row(ui, &e.path); // SHR-01
+                    self.ui_drive_row(ui, &e.path); // TDV-10
+                }
+                self.ui_localsend_row(ui); // LSD-01
+                self.ui_media_item_menu(ui, e);
+                self.ui_tools_item_git(ui, e); // MNU-36
+                self.ui_open_item_menu_end(ui);
+            })
         });
         self.key_menu_shown(Some(&e.path), shown.is_some());
     }
@@ -4102,6 +4127,7 @@ impl App {
     fn file_icon(&self, p: &Painter, rect: Rect, e: &Entry) {
         self.file_icon_alone(p, rect, e);
         self.ui_sync_mark(p, rect, e); // SYN-10
+        self.ui_drive_mark(p, rect, e); // TDV-13
     }
 
     fn file_icon_alone(&self, p: &Painter, rect: Rect, e: &Entry) {
@@ -4681,6 +4707,7 @@ impl App {
         self.ui_open_poll(&ctx);
         self.ui_localsend_poll(&ctx);
         self.ui_sync_poll(&ctx);
+        self.ui_drive_poll(&ctx);
         self.ui_paper_poll(&ctx);
         self.ui_places_poll(&ctx);
         self.ui_search_poll(&ctx);
@@ -4848,6 +4875,7 @@ impl App {
         self.ui_remote_windows(&ctx);
         self.ui_paper_windows(&ctx);
         self.ui_share_window(&ctx);
+        self.ui_drive_window(&ctx);
         self.ui_localsend_windows(&ctx);
         self.ui_admin_windows(&ctx);
 
@@ -4865,6 +4893,8 @@ mod panes;
 mod ui_admin;
 #[path = "ui_chooser.rs"]
 mod ui_chooser;
+#[path = "ui_drive.rs"]
+mod ui_drive;
 #[path = "ui_localsend.rs"]
 mod ui_localsend;
 #[path = "ui_look.rs"]
