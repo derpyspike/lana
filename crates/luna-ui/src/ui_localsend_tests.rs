@@ -8,6 +8,15 @@ use std::sync::OnceLock;
 
 const NONE: Modifiers = Modifiers::NONE;
 
+/// What a device that is this computer says it is.
+const HERE: &str = if cfg!(target_os = "macos") {
+    "macOS"
+} else if cfg!(windows) {
+    "Windows"
+} else {
+    "Linux"
+};
+
 fn identity(which: usize) -> Arc<Identity> {
     static MADE: [OnceLock<Arc<Identity>>; 2] = [OnceLock::new(), OnceLock::new()];
     MADE[which].get_or_init(|| Arc::new(Identity::create().unwrap())).clone()
@@ -74,7 +83,7 @@ fn lsd_01_08_a_file_is_sent_from_the_window() {
     w.h.step();
     w.h.step();
     w.until("step 1", |a: &App| a.ui_localsend.window.as_ref().is_some_and(|w| !w.peers(None).is_empty()));
-    w.h.get_by_label("Espeon  —  Linux  ·  127.0.0.1");
+    w.h.get_by_label(&format!("Espeon  —  {HERE}  ·  127.0.0.1"));
     // OPS-53: Ctrl+C in the box of a dialog, as the toolkit gives it here.
     w.type_text("Lana");
     w.key(Modifiers::COMMAND, Key::A);

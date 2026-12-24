@@ -9,6 +9,15 @@ use luna_core::i18n::Lang;
 use std::sync::mpsc::{channel, Receiver as Rx};
 use std::sync::OnceLock;
 
+/// What a device that is this computer says it is.
+const HERE: &str = if cfg!(target_os = "macos") {
+    "macOS"
+} else if cfg!(windows) {
+    "Windows"
+} else {
+    "Linux"
+};
+
 /// RSA keys take a moment to be made: two for all the tests.
 fn identity(which: usize) -> Arc<Identity> {
     static MADE: [OnceLock<Arc<Identity>>; 2] = [OnceLock::new(), OnceLock::new()];
@@ -397,7 +406,7 @@ fn lsd_devices_are_found_and_known_by_their_certificate() {
         std::thread::sleep(Duration::from_millis(10));
     }
     let peers = search.peers();
-    assert_eq!((peers.len(), peers[0].name.as_str(), peers[0].model.as_str()), (1, "Receiver", "Linux"));
+    assert_eq!((peers.len(), peers[0].name.as_str(), peers[0].model.as_str()), (1, "Receiver", HERE));
     assert_eq!((peers[0].address, &peers[0].fingerprint), (address, &identity(0).fingerprint));
     // Not itself.
     let search = Search::over(&identity(0), vec![address], None, || ()).unwrap();

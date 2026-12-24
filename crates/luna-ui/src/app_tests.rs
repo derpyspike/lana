@@ -1001,6 +1001,9 @@ fn key_08_a_new_window_in_the_personal_folder() {
 #[test]
 fn key_shift_f10_and_the_menu_key_open_the_menus() {
     let mut w = window("menu-teclado", 2, &["a.txt", "b.txt"]);
+    // Room for the whole menu under its item: with macOS's taller header, at
+    // 600 px it was moved up over it.
+    w.h.set_size(egui::vec2(900.0, 700.0));
     // Nothing selected: the folder's menu.
     w.key(Modifiers::SHIFT, Key::F10);
     w.h.get_by_label("Nueva carpeta");
