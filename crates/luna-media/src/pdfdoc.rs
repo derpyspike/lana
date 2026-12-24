@@ -1,7 +1,7 @@
 //! PRV-80 to 84: a whole PDF in the preview, page after page: the size of
 //! every page (`pdfinfo`), one page drawn at a given width (`pdftoppm`),
-//! and its words with where they are (`pdftotext -bbox`) to find text in
-//! it. Only poppler's programs read the file; nothing here writes.
+//! and its words with where they are (`pdftotext -bbox-layout`) to find,
+//! select and copy text (PRV-85 to 87). Only poppler's programs read the file; nothing here writes.
 
 use crate::i18n::tr;
 use crate::pdf::{self, failed, PdfError};
@@ -91,6 +91,8 @@ pub fn render_at(path: &Path, page: u32, width: f32, pixels: u32, cancel: &Cance
 #[derive(Clone, Debug, PartialEq)]
 pub struct Word {
     pub text: String,
+    /// The line it is in, counted on its page.
+    pub line: u32,
     pub rect: [f32; 4],
 }
 
@@ -104,7 +106,7 @@ pub struct PageWords {
 
 /// The command that prints every word with its box, as XHTML.
 pub fn words_command(path: &Path) -> Cmd {
-    Cmd::new("pdftotext").arg("-bbox").arg("-enc").arg("UTF-8").path(path).arg("-")
+    Cmd::new("pdftotext").arg("-bbox-layout").arg("-enc").arg("UTF-8").path(path).arg("-")
 }
 
 fn attr(tag: &str, name: &str) -> Option<f32> {
@@ -126,24 +128,32 @@ fn unescape(text: &str) -> String {
 pub fn parse_words(html: &str) -> Vec<PageWords> {
     let mut pages: Vec<PageWords> = Vec::new();
     let mut rest = html;
+    let mut line = 0;
     while let Some(at) = rest.find('<') {
         rest = &rest[at..];
         let Some(end) = rest.find('>') else { break };
         let tag = &rest[..=end];
         rest = &rest[end + 1..];
         if tag.starts_with("<page ") {
+            line = 0;
             pages.push(PageWords {
                 width: attr(tag, "width").unwrap_or(0.0),
                 height: attr(tag, "height").unwrap_or(0.0),
                 words: Vec::new(),
             });
+        } else if tag.starts_with("<line ") {
+            line += 1;
         } else if tag.starts_with("<word ") {
             let Some(close) = rest.find("</word>") else { break };
             let text = unescape(&rest[..close]);
             rest = &rest[close + 7..];
             let rect = [attr(tag, "xMin"), attr(tag, "yMin"), attr(tag, "xMax"), attr(tag, "yMax")];
             if let (Some(page), [Some(x0), Some(y0), Some(x1), Some(y1)]) = (pages.last_mut(), rect) {
-                page.words.push(Word { text, rect: [x0, y0, x1, y1] });
+                page.words.push(Word {
+                    text,
+                    line,
+                    rect: [x0, y0, x1, y1],
+                });
             }
         }
     }
@@ -206,6 +216,133 @@ pub fn find(pages: &[PageWords], query: &str) -> Vec<Hit> {
         }
     }
     hits
+}
+
+/// PRV-86: a word of the document: its page (from 1) and its place there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct At {
+    pub page: u32,
+    pub word: usize,
+}
+
+fn page_of(pages: &[PageWords], page: u32) -> Option<&PageWords> {
+    pages.get((page as usize).checked_sub(1)?)
+}
+
+/// PRV-86: the word nearest to a point of a page; one of the same height
+/// before one above or below.
+pub fn nearest(pages: &[PageWords], page: u32, x: f32, y: f32) -> Option<At> {
+    let away = |low: f32, high: f32, v: f32| (low - v).max(v - high).max(0.0);
+    let far = |w: &Word| away(w.rect[0], w.rect[2], x) + 4.0 * away(w.rect[1], w.rect[3], y);
+    let words = page_of(pages, page)?.words.iter().enumerate();
+    let (word, _) = words.min_by(|(_, a), (_, b)| far(a).total_cmp(&far(b)))?;
+    Some(At { page, word })
+}
+
+/// The word under a point, if there is one.
+pub fn under(pages: &[PageWords], page: u32, x: f32, y: f32) -> Option<At> {
+    let at = nearest(pages, page, x, y)?;
+    let [x0, y0, x1, y1] = page_of(pages, page)?.words[at.word].rect;
+    (x >= x0 - 1.0 && x <= x1 + 1.0 && y >= y0 - 1.0 && y <= y1 + 1.0).then_some(at)
+}
+
+/// PRV-86: the first and the last word of the line of `at`.
+pub fn line_of(pages: &[PageWords], at: At) -> (At, At) {
+    let Some(words) = page_of(pages, at.page).map(|p| &p.words).filter(|w| at.word < w.len()) else {
+        return (at, at);
+    };
+    let same = |w: &Word| w.line == words[at.word].line;
+    let first = words[..at.word].iter().rposition(|w| !same(w)).map_or(0, |i| i + 1);
+    let last = words[at.word..].iter().position(|w| !same(w)).map_or(words.len(), |i| at.word + i) - 1;
+    (At { word: first, ..at }, At { word: last, ..at })
+}
+
+/// PRV-86: the first and the last word of the document.
+pub fn everything(pages: &[PageWords]) -> Option<(At, At)> {
+    let page = |i: usize| i as u32 + 1;
+    let first = pages.iter().position(|p| !p.words.is_empty())?;
+    let last = pages.iter().rposition(|p| !p.words.is_empty())?;
+    let word = pages[last].words.len() - 1;
+    Some((At { page: page(first), word: 0 }, At { page: page(last), word }))
+}
+
+/// The words of page `page` from one end of the selection to the other,
+/// whichever comes first.
+fn selected(pages: &[PageWords], (a, b): (At, At), page: u32) -> &[Word] {
+    let (from, to) = (a.min(b), a.max(b));
+    let Some(words) = page_of(pages, page).map(|p| &p.words[..]) else {
+        return &[];
+    };
+    if page < from.page || page > to.page {
+        return &[];
+    }
+    let start = if page == from.page { from.word } else { 0 };
+    let end = if page == to.page { to.word + 1 } else { words.len() };
+    words.get(start..end.min(words.len())).unwrap_or_default()
+}
+
+/// PRV-86: what to mark on a page: one box for each line.
+pub fn selected_boxes(pages: &[PageWords], ends: (At, At), page: u32) -> Vec<[f32; 4]> {
+    let mut boxes: Vec<(u32, [f32; 4])> = Vec::new();
+    for w in selected(pages, ends, page) {
+        match boxes.last_mut() {
+            Some((line, b)) if *line == w.line => {
+                *b = [b[0].min(w.rect[0]), b[1].min(w.rect[1]), b[2].max(w.rect[2]), b[3].max(w.rect[3])];
+            }
+            _ => boxes.push((w.line, w.rect)),
+        }
+    }
+    boxes.into_iter().map(|(_, b)| b).collect()
+}
+
+/// PRV-87: the text selected, its lines as they are in the document.
+pub fn selected_text(pages: &[PageWords], ends: (At, At)) -> String {
+    let mut text = String::new();
+    for page in ends.0.page.min(ends.1.page)..=ends.0.page.max(ends.1.page) {
+        let mut line = None;
+        for w in selected(pages, ends, page) {
+            if !text.is_empty() {
+                text.push(if line == Some(w.line) { ' ' } else { '\n' });
+            }
+            text.push_str(&w.text);
+            line = Some(w.line);
+        }
+    }
+    text
+}
+
+/// PRV-85: 1 is the page as wide as the window.
+pub const MIN_ZOOM: f32 = 0.25;
+pub const MAX_ZOOM: f32 = 5.0;
+
+/// PRV-85: closer or farther, stopping at the ends and exactly at 1.
+pub fn zoomed(zoom: f32, by: f32) -> f32 {
+    let new = (zoom * by).clamp(MIN_ZOOM, MAX_ZOOM);
+    if (new - 1.0).abs() < 0.01 {
+        1.0
+    } else {
+        new
+    }
+}
+
+/// PRV-82: how many pixels wide a page is drawn: as wide as it is seen, but
+/// no more than 24 million in all, nor than a texture may be.
+pub fn pixels_for((w, h): (f32, f32), seen: f32, side: u32) -> u32 {
+    let shape = (w / h.max(1.0)).max(0.001);
+    let side = side as f32;
+    let most = (24e6 * shape).sqrt().min(side).min(side * shape);
+    seen.min(most).round().max(1.0) as u32
+}
+
+/// PRV-85: the height that was at `y` with the pages `old` wide, now that
+/// they are `new` wide. The room between pages does not grow with them.
+pub fn moved(sizes: &[(f32, f32)], old: f32, new: f32, y: f32) -> f32 {
+    let (before, after) = (layout(sizes, old).0, layout(sizes, new).0);
+    let i = page_at(&before, y) as usize - 1;
+    match (before.get(i), after.get(i)) {
+        (Some(b), Some(a)) => a + (y - b) * new / old.max(1.0),
+        _ => y,
+    }
 }
 
 /// PRV-80: where each page starts, from the top, when each is `width`
@@ -274,9 +411,10 @@ Page    3 rot:   0
 
     const BBOX: &str = r#"<!DOCTYPE html><html><head><title>t</title></head><body><doc>
   <page width="612.000000" height="792.000000">
+    <flow><block xMin="10.0" yMin="20.0" xMax="95.0" yMax="50.0"><line xMin="10.0" yMin="20.0" xMax="95.0" yMax="30.0">
     <word xMin="10.0" yMin="20.0" xMax="50.0" yMax="30.0">Long</word>
-    <word xMin="55.0" yMin="20.0" xMax="95.0" yMax="30.0">Range,</word>
-    <word xMin="10.0" yMin="40.0" xMax="40.0" yMax="50.0">R&amp;D</word>
+    <word xMin="55.0" yMin="20.0" xMax="95.0" yMax="30.0">Range,</word></line><line xMin="10.0" yMin="40.0" xMax="40.0" yMax="50.0">
+    <word xMin="10.0" yMin="40.0" xMax="40.0" yMax="50.0">R&amp;D</word></line></block></flow>
   </page>
   <page width="612.000000" height="792.000000">
     <word xMin="1.0" yMin="2.0" xMax="3.0" yMax="4.0">long</word>
@@ -293,11 +431,49 @@ Page    3 rot:   0
             pages[0].words[2],
             Word {
                 text: "R&D".into(),
+                line: 2,
                 rect: [10.0, 40.0, 40.0, 50.0]
             }
         );
         let c = words_command(Path::new("/d/a.pdf"));
-        assert_eq!(c.args_lossy(), ["-bbox", "-enc", "UTF-8", "/d/a.pdf", "-"]);
+        assert_eq!(c.args_lossy(), ["-bbox-layout", "-enc", "UTF-8", "/d/a.pdf", "-"]);
+    }
+
+    #[test]
+    fn prv_86_87_words_selected_and_copied() {
+        let pages = parse_words(BBOX);
+        let at = |page, word| At { page, word };
+        // Beside a line it is its last word; in the gap, the nearest.
+        assert_eq!(nearest(&pages, 1, 300.0, 25.0), Some(at(1, 1)));
+        assert_eq!(nearest(&pages, 1, 11.0, 38.0), Some(at(1, 2)));
+        assert_eq!(nearest(&pages, 9, 0.0, 0.0), None);
+        assert_eq!(under(&pages, 1, 300.0, 25.0), None);
+        assert_eq!(under(&pages, 1, 60.0, 25.0), Some(at(1, 1)));
+        assert_eq!(line_of(&pages, at(1, 1)), (at(1, 0), at(1, 1)));
+        assert_eq!(line_of(&pages, at(1, 2)), (at(1, 2), at(1, 2)));
+        // Backwards and over two pages; each line its box.
+        let ends = (at(2, 0), at(1, 1));
+        assert_eq!(selected_text(&pages, ends), "Range,\nR&D\nlong");
+        assert_eq!(selected_boxes(&pages, ends, 1), [[55.0, 20.0, 95.0, 30.0], [10.0, 40.0, 40.0, 50.0]]);
+        assert_eq!(selected_boxes(&pages, ends, 3), Vec::<[f32; 4]>::new());
+        let all = everything(&pages).unwrap();
+        assert_eq!(selected_text(&pages, all), "Long Range,\nR&D\nlong range");
+        assert_eq!(everything(&[PageWords::default()]), None);
+    }
+
+    #[test]
+    fn prv_85_zoomed_about_a_point() {
+        assert_eq!(zoomed(1.25, 0.8), 1.0);
+        assert_eq!((zoomed(4.9, 2.0), zoomed(0.3, 0.1)), (MAX_ZOOM, MIN_ZOOM));
+        // The middle of the second page stays its middle.
+        let sizes = [(100.0, 200.0), (100.0, 100.0)];
+        let y = moved(&sizes, 100.0, 300.0, 12.0 + 200.0 + 12.0 + 50.0);
+        assert_eq!(y, 12.0 + 600.0 + 12.0 + 150.0);
+        // Never more pixels than fit.
+        assert_eq!(pixels_for((612.0, 792.0), 800.0, 16384), 800);
+        let w = pixels_for((612.0, 792.0), 9000.0, 16384);
+        assert!((4300..4310).contains(&w), "{w}");
+        assert_eq!(pixels_for((100.0, 10000.0), 900.0, 8192), 82);
     }
 
     #[test]

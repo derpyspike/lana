@@ -35,7 +35,7 @@ pub(super) fn window(test: &str, mode: i64, items: &[&str]) -> Window {
     let bin = base.join("papelera");
     let h = Harness::builder().with_size(vec2(900.0, 600.0)).build_ui_state(
         move |ui, app: &mut Option<App>| match app {
-            Some(app) => app.frame(ui),
+            Some(app) => app.draw(ui),
             // The first frame only makes it: its fonts are there from the next one.
             None => {
                 let mut made = App::with_settings(ui.ctx(), Some(start.clone()), Some(settings.clone()));

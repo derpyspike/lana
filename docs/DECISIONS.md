@@ -424,3 +424,6 @@ looked over and corrected.
   could read the files or answer in another's name.
 - **The question of what comes is not a dialog** (LSD-11): one that took the
   keys could be answered by whoever was typing a name.
+- **The toolkit's clipboard stays out** (2026-12-24): egui is built without its `clipboard` feature, so until now a text copied (a path, a link, a checksum) stayed inside Lana, and nobody had noticed. What it wants copied is given to our own clipboard at the end of each frame (`copied_out`) instead of adding a second library with a connection of its own.
+- **Text of a PDF is selected by whole words** (2026-12-24): `pdftotext -bbox-layout` gives a box for each word and none for its letters; guessing them would mark other letters than the ones copied.
+- **Syncthing's HTTPS is trusted by its certificate file** (2026-12-24): its certificate is its own and for the computer's name, so no authority can vouch for it. It is compared with the `https-cert.pem` beside the settings the key comes from; who can change that file could read the key anyway.

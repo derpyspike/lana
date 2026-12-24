@@ -34,7 +34,7 @@ pub(super) fn window(test: &str, mode: i64, settings: &str, files: &[(&str, Vec<
     let (start, bin) = (dir.clone(), base.join("papelera"));
     let h = Harness::builder().with_size(vec2(900.0, 600.0)).build_ui_state(
         move |ui, app: &mut Option<App>| match app {
-            Some(app) => app.frame(ui),
+            Some(app) => app.draw(ui),
             None => {
                 let mut made = App::with_settings(ui.ctx(), Some(start.clone()), Some(conf.clone()));
                 made.fake_bin = Some(FakeBin {
@@ -425,11 +425,20 @@ fn prv_80_83_a_pdf_page_after_page_with_its_strip_and_ctrl_f() {
     // PRV-81: a click on a small page goes to it (through its accessible
     // name: in the tests the preview is drawn inside the main window, under
     // its places; the pointer was tried in a real window).
-    w.h.get_by_label("Página 4").click_accesskit();
+    w.h.get_by_label("Página 3").click_accesskit();
     for _ in 0..4 {
         w.h.step();
     }
-    assert_eq!(doc(&w).shown, 4);
+    assert_eq!(doc(&w).shown, 3);
+    // PRV-85: closer, about the middle: the same page stays.
+    w.key(Key::Plus);
+    w.key(Key::Plus);
+    w.h.step();
+    assert_eq!((doc(&w).zoom, doc(&w).shown), (1.5625, 3));
+    w.h.get_by_label("Página 3");
+    w.key(Key::Num0);
+    w.h.step();
+    assert_eq!((doc(&w).zoom, doc(&w).shown), (1.0, 3));
     // PRV-83: Ctrl+F opens the bar and asks for the words; given by hand.
     w.h.key_press_modifiers(egui::Modifiers::COMMAND, Key::F);
     w.until("the words", |a| {
@@ -465,6 +474,13 @@ fn prv_80_83_a_pdf_page_after_page_with_its_strip_and_ctrl_f() {
     // Esc closes the bar and the preview stays; then it closes that.
     w.key(Key::Escape);
     assert!(doc(&w).find.is_none());
+    // PRV-86, PRV-87: all of it selected and copied.
+    w.h.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    w.h.step();
+    assert!(doc(&w).selected.is_some());
+    w.h.key_press_modifiers(egui::Modifiers::COMMAND, Key::C);
+    w.h.step();
+    assert_eq!(w.app().copied.as_deref(), Some("luna\nLana\nluna\nluna\nLana\nluna"));
     w.key(Key::Escape);
     assert!(w.preview().is_none());
 }

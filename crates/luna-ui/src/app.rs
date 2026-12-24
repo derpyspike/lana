@@ -507,6 +507,9 @@ pub struct App {
     clip: Option<Clip>,
     /// The system's clipboard, which other programs share.
     system_clip: Option<luna_platform::clipboard::Clipboard>,
+    /// The last text copied: the tests have no clipboard.
+    #[cfg(test)]
+    copied: Option<String>,
     history: History,
     /// UND-07: a step is being undone or redone; no other until it ends.
     undo_busy: bool,
@@ -725,6 +728,8 @@ impl App {
             landed: None,
             clip: None,
             system_clip: None,
+            #[cfg(test)]
+            copied: None,
             history: History::default(),
             undo_busy: false,
             fake_bin: None,
@@ -2422,21 +2427,8 @@ impl App {
                 self.close_filter();
             }
         }
-        // The rest go to a text field while one has the focus. Ctrl+C, X
-        // and V reach it as the «copy», «cut» and «paste» it listens for.
+        // The rest go to a text field while one has the focus.
         if ctx.text_edit_focused() {
-            let event = if pressed(ctrl, Key::C) {
-                Some(egui::Event::Copy)
-            } else if pressed(ctrl, Key::X) {
-                Some(egui::Event::Cut)
-            } else if pressed(ctrl, Key::V) {
-                self.system_clip.as_mut().and_then(|clip| clip.text()).map(egui::Event::Paste)
-            } else {
-                None
-            };
-            if let Some(event) = event {
-                ctx.input_mut(|i| i.events.push(event));
-            }
             return;
         }
         // OPS-84: the toolkit is told to leave these keys alone (`run`).
@@ -4486,7 +4478,7 @@ impl App {
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        self.frame(ui);
+        self.draw(ui);
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
@@ -4622,7 +4614,55 @@ impl App {
 
     /// One frame of the window. Apart from `eframe`, so that the tests can
     /// draw it with no screen.
+    /// The toolkit is told to leave Ctrl+C, X and V alone (`run`), as they
+    /// are for files too. A text field of any window or dialog listens for
+    /// «copy», «cut» and «paste» instead; `anywhere`, what is selected in a
+    /// text that is only read does as well.
+    fn clip_keys(&mut self, ctx: &egui::Context, anywhere: bool) {
+        let typing = ctx.text_edit_focused();
+        let pressed = |k: Key| ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, k));
+        let event = if (typing || anywhere) && pressed(Key::C) {
+            Some(egui::Event::Copy)
+        } else if typing && pressed(Key::X) {
+            Some(egui::Event::Cut)
+        } else if typing && pressed(Key::V) {
+            self.system_clip.as_mut().and_then(|clip| clip.text()).map(egui::Event::Paste)
+        } else {
+            None
+        };
+        if let Some(event) = event {
+            ctx.input_mut(|i| i.events.push(event));
+        }
+    }
+
+    /// A frame, and what was copied in it.
+    fn draw(&mut self, ui: &mut egui::Ui) {
+        self.frame(ui);
+        self.copied_out(&ui.ctx().clone());
+    }
+
+    /// The text copied in this window goes to the system's clipboard: the
+    /// toolkit is built without one, and would keep it to itself.
+    fn copied_out(&mut self, ctx: &egui::Context) {
+        #[cfg(test)]
+        ctx.output(|o| {
+            for c in &o.commands {
+                if let egui::OutputCommand::CopyText(text) = c {
+                    self.copied = Some(text.clone());
+                }
+            }
+        });
+        let Some(clip) = self.system_clip.as_mut() else { return };
+        ctx.output_mut(|o| {
+            o.commands.retain(|c| match c {
+                egui::OutputCommand::CopyText(text) => !clip.set_text(text),
+                _ => true,
+            });
+        });
+    }
+
     fn frame(&mut self, ui: &mut egui::Ui) {
+        self.clip_keys(&ui.ctx().clone(), false);
         if self.ui_chooser.dialog.is_some() {
             return self.ui_chooser_frame(ui); // CHO-07: the dialog's own
         }

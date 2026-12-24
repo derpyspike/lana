@@ -113,6 +113,10 @@ pub(crate) const EN: &[(&str, &str)] = &[
     ("%1 archivos están en Descargas/Taildrop.", "%1 files are in Downloads/Taildrop."),
     ("%1 de %2", "%1 of %2"),
     ("Buscar en el documento", "Find in the document"),
+    (
+        "Ctrl+rueda o +/− zoom  ·  0 ancho  ·  arrastrar selecciona  ·  Ctrl+C copiar  ·  Ctrl+F buscar",
+        "Ctrl+wheel or +/− zoom  ·  0 width  ·  drag selects  ·  Ctrl+C copy  ·  Ctrl+F find",
+    ),
     ("Leyendo el texto…", "Reading the text…"),
     ("Este documento no tiene texto", "This document has no text"),
     ("Anterior", "Previous"),

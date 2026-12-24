@@ -75,6 +75,12 @@ fn lsd_01_08_a_file_is_sent_from_the_window() {
     w.h.step();
     w.until("step 1", |a: &App| a.ui_localsend.window.as_ref().is_some_and(|w| !w.peers(None).is_empty()));
     w.h.get_by_label("Espeon  —  Linux  ·  127.0.0.1");
+    // OPS-53: Ctrl+C in the box of a dialog, as the toolkit gives it here.
+    w.type_text("Lana");
+    w.key(Modifiers::COMMAND, Key::A);
+    w.key(Modifiers::COMMAND, Key::C);
+    assert_eq!(w.app().copied.as_deref(), Some("Lana"));
+    w.key(Modifiers::COMMAND, Key::X);
     // Another name: no such device, and Intro does not send to one unseen.
     w.type_text("umbreon");
     w.settle();

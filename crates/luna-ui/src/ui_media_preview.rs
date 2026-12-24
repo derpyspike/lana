@@ -584,6 +584,7 @@ impl App {
 
     /// PRV-08: the keys of the preview, from whichever window has them.
     pub(super) fn preview_keys(&mut self, ctx: &egui::Context) {
+        self.clip_keys(ctx, true); // the title too can be selected
         self.full_keys(ctx); // GAL-11
                              // PRV-83: Ctrl+F and the Esc of its bar; while it is typed in, the
                              // keys are the box's.
@@ -661,6 +662,7 @@ impl App {
             egui::CentralPanel::default()
                 .frame(egui::Frame::NONE.fill(bg).inner_margin(margin))
                 .show(ui, |ui| self.preview_ui(ui, ctx.content_rect().size()));
+            self.copied_out(&ctx);
         });
     }
 
@@ -707,6 +709,11 @@ impl App {
             ui.label(RichText::new(hint).size(self.scaled(11.0)).color(dim));
             if p.whole.is_some() {
                 let keys = shown_text(ui.ctx(), zoom::hint(self.lang).to_string(), &zoom::hint(self.lang).replace('−', "-"));
+                ui.label(RichText::new(keys).size(self.scaled(11.0)).color(dim));
+            }
+            if p.doc.is_some() {
+                let keys = self.t("Ctrl+rueda o +/− zoom  ·  0 ancho  ·  arrastrar selecciona  ·  Ctrl+C copiar  ·  Ctrl+F buscar");
+                let keys = shown_text(ui.ctx(), keys.to_string(), &keys.replace('−', "-"));
                 ui.label(RichText::new(keys).size(self.scaled(11.0)).color(dim));
             }
             let facts = self.facts_job(&p, dim);
