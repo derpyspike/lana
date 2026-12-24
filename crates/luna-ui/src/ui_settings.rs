@@ -316,7 +316,7 @@ impl App {
 
     // ── controls: each is one row of the form ───────────────────────────
 
-    fn form_label(&self, ui: &mut egui::Ui, label: &'static str) {
+    pub(super) fn form_label(&self, ui: &mut egui::Ui, label: &'static str) {
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
             ui.label(self.t(label));
         });
@@ -801,6 +801,8 @@ impl App {
                 );
             }
             app.check(ui, "taildrop/receive", "Recibir lo que llegue por Taildrop (en Descargas/Taildrop)");
+            app.check(ui, "localsend/receive", "Recibir por LocalSend (en Descargas/LocalSend, preguntando cada vez)");
+            app.ui_localsend_setting(ui);
             app.check(ui, "syncthing/marks", "Marcar las carpetas que sincroniza Syncthing");
             app.choice(
                 ui,
@@ -812,6 +814,10 @@ impl App {
         self.note_text(
             ui,
             "Acciones propias: los programas ejecutables de la carpeta de acciones salen en el menú contextual (Acciones) y reciben los archivos seleccionados. El ejemplo de esa carpeta explica cómo limitarlas a ciertos tipos.",
+        );
+        self.note_text(
+            ui,
+            "Para recibir por LocalSend, el cortafuegos tiene que dejar pasar el puerto 53317 (TCP y UDP). Para enviar no hace falta.",
         );
         self.ui_chooser_setting(ui); // SET-19
     }

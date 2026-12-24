@@ -44,6 +44,33 @@ fn ago(app: &App, hours: u64) -> String {
 }
 
 impl App {
+    /// A device of the lists of Taildrop and LocalSend.
+    pub(in super::super) fn ui_device_row(&self, ui: &mut egui::Ui, current: bool, online: bool, name: &str, detail: &str) -> Response {
+        let t = &self.theme;
+        let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
+        let p = ui.painter();
+        if current {
+            p.rect_filled(rect, look::radius_small(), look::selection(t));
+        } else if row.hovered() {
+            p.rect_filled(rect, look::radius_small(), look::hover(t));
+        }
+        let dot = rect.left_center() + vec2(12.0, 0.0);
+        p.circle_filled(dot, 4.0, c(if online { t.green } else { t.muted }));
+        // Read aloud whole: the name and what is painted beside it.
+        let spoken = format!("{name}  —  {detail}");
+        row.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListBoxOption, online, current, &spoken));
+        let right = p.text(
+            rect.right_center() - vec2(8.0, 0.0),
+            egui::Align2::RIGHT_CENTER,
+            detail,
+            egui::FontId::proportional(self.ui_text() - 1.0),
+            c(t.fg_dim),
+        );
+        let name_room = Rect::from_min_max(rect.left_top() + vec2(26.0, 0.0), pos2(right.left() - 8.0, rect.bottom()));
+        self.text_in(p, name_room, false, name, self.ui_text(), c(if online { t.fg } else { t.fg_dim }), PLAIN);
+        row
+    }
+
     /// Opens the window for `files` and asks `tailscale` for the devices
     /// on a thread (5 s at most); the tests hand the answer over.
     pub(super) fn ui_open_taildrop_open(&mut self, ctx: &egui::Context, files: Vec<PathBuf>) {
@@ -179,33 +206,12 @@ impl App {
                         }
                         for (row_no, &i) in shown.iter().enumerate() {
                             let d = &devices[i];
-                            let (rect, row) = ui.allocate_exact_size(vec2(ui.available_width(), 28.0), Sense::click());
-                            let p = ui.painter();
-                            if row_no == w.current {
-                                p.rect_filled(rect, look::radius_small(), look::selection(&t));
-                            } else if row.hovered() {
-                                p.rect_filled(rect, look::radius_small(), look::hover(&t));
-                            }
-                            let dot = rect.left_center() + vec2(12.0, 0.0);
-                            p.circle_filled(dot, 4.0, c(if d.online { t.green } else { t.muted }));
                             let detail = match (d.online, d.seen_hours) {
                                 (true, _) => d.address.clone(),
                                 (false, Some(h)) => fill(self.t("%1 · desconectado, visto %2"), &[&d.address, &ago(self, h)]),
                                 (false, None) => fill(self.t("%1 · desconectado"), &[&d.address]),
                             };
-                            // Read aloud whole: the name and what is painted beside it.
-                            let spoken = format!("{}  —  {detail}", d.name);
-                            row.widget_info(|| egui::WidgetInfo::selected(egui::Role::ListBoxOption, d.online, row_no == w.current, &spoken));
-                            let name_room = Rect::from_min_max(rect.left_top() + vec2(26.0, 0.0), rect.right_bottom());
-                            let fg = if d.online { t.fg } else { t.fg_dim };
-                            self.text_in(p, name_room, false, &d.name, self.ui_text(), c(fg), PLAIN);
-                            p.text(
-                                rect.right_center() - vec2(8.0, 0.0),
-                                egui::Align2::RIGHT_CENTER,
-                                detail,
-                                egui::FontId::proportional(self.ui_text() - 1.0),
-                                c(t.fg_dim),
-                            );
+                            let row = self.ui_device_row(ui, row_no == w.current, d.online, &d.name, &detail);
                             if row_no == w.current && w.scroll {
                                 row.scroll_to_me(None);
                             }

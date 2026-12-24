@@ -40,7 +40,7 @@ fn fill(text: &str, values: &[&str]) -> String {
     out
 }
 
-fn file_name(path: &Path) -> String {
+pub(super) fn file_name(path: &Path) -> String {
     path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
@@ -146,6 +146,8 @@ pub(super) enum Act {
     Workspace { files: Vec<PathBuf>, id: i64 },
     /// «Enviar con Taildrop…»: its window, for these files.
     TaildropOpen(Vec<PathBuf>),
+    /// LSD-01: «Enviar con LocalSend…»: its window, for these.
+    LocalsendOpen(Vec<PathBuf>),
     /// PRO-01.
     Properties(Vec<PathBuf>),
     /// MNU-31: into a folder.
@@ -158,7 +160,10 @@ impl Act {
     /// PLX-09: what only reads the files it is given.
     pub(super) fn for_documents(&self) -> bool {
         use Act::*;
-        matches!(self, OpenWith { .. } | OtherApp { .. } | Workspace { .. } | TaildropOpen(_) | Properties(_))
+        matches!(
+            self,
+            OpenWith { .. } | OtherApp { .. } | Workspace { .. } | TaildropOpen(_) | LocalsendOpen(_) | Properties(_)
+        )
     }
 }
 
@@ -169,6 +174,7 @@ impl App {
             Act::OpenWith { id, files } => self.ui_open_with_app(&id, &files),
             Act::Workspace { files, id } => self.ui_open_on_workspace(files, id),
             Act::TaildropOpen(files) => self.ui_open_taildrop_open(ctx, files),
+            Act::LocalsendOpen(files) => self.ui_localsend_open(ctx, files),
             Act::OtherApp { files, always } => self.ui_open_other_app(files, always),
             Act::Terminal(dir) => {
                 let launch = self.ui_open_launcher().terminal_here(&dir);
@@ -449,7 +455,7 @@ impl App {
 
     /// The selection while a menu is drawn: the views hold `shown` aside
     /// then, so it is looked for in what was listed.
-    fn ui_open_menu_selection(&self) -> Vec<Entry> {
+    pub(super) fn ui_open_menu_selection(&self) -> Vec<Entry> {
         if !self.shown.is_empty() {
             return self.selected();
         }

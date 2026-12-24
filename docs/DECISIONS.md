@@ -413,3 +413,14 @@ looked over and corrected.
 - **Plain http for shared folders:** browsers warn against a certificate made
   at home, and people learn to click through. Tailscale encrypts, so it is the
   one chosen beforehand; elsewhere the window says that it is not encrypted.
+- **LocalSend's protocol written here** (`localsend*.rs`), on rustls and the
+  small HTTP of the shared folders: the official core is Rust too, but brings
+  tokio, hyper and reqwest. `rcgen` makes the certificate, with the AWS-LC
+  already there; `socket2` shares the multicast port with the LocalSend app.
+- **Sending announces nothing** (LSD-02): the app announces itself and waits
+  to be called, which needs a port open and would list Lana as a device that
+  then takes nothing. Asking the addresses one by one works behind a firewall.
+- **No unencrypted LocalSend** (LSD-05): with it off, anybody on the network
+  could read the files or answer in another's name.
+- **The question of what comes is not a dialog** (LSD-11): one that took the
+  keys could be answered by whoever was typing a name.

@@ -74,6 +74,8 @@ pub const KEYS: &[(&str, Kind)] = &[
     ("behavior/trashDays", Kind::Int(0, 0, 3650)),
     ("behavior/previewAudio", Kind::Bool(true)),
     ("taildrop/receive", Kind::Bool(true)),
+    ("localsend/receive", Kind::Bool(false)),
+    ("localsend/name", Kind::Text("")),
     ("syncthing/marks", Kind::Bool(true)),
     ("thumbs/enabled", Kind::Bool(true)),
     ("thumbs/maxMB", Kind::Int(50, 1, 2000)),

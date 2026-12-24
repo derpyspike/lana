@@ -14,11 +14,26 @@ mod imp {
     use std::collections::HashMap;
     use zbus::zvariant::Value;
 
+    /// Whether what shows them reads markup; taken for so when it does not say.
+    fn markup(bus: &zbus::blocking::Connection) -> bool {
+        const NAME: &str = "org.freedesktop.Notifications";
+        bus.call_method(Some(NAME), "/org/freedesktop/Notifications", Some(NAME), "GetCapabilities", &())
+            .ok()
+            .and_then(|m| m.body().deserialize::<Vec<String>>().ok())
+            .is_none_or(|all| all.iter().any(|c| c == "body-markup"))
+    }
+
     pub fn send(summary: &str, body: &str) -> bool {
         let Ok(bus) = zbus::blocking::Connection::session() else { return false };
+        // Where the body may have markup, a stranger's name could be a link.
+        let body = if body.contains(['<', '>', '&']) && markup(&bus) {
+            body.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+        } else {
+            body.to_string()
+        };
         let hints: HashMap<&str, Value> = HashMap::new();
         let actions: Vec<&str> = Vec::new();
-        // app name, replaces id, icon, summary, body, actions, hints,
+        // app name, replaces id, icon, summary, body.as_str(), actions, hints,
         // expire timeout (-1: the server's own).
         let args = ("Lana", 0u32, "folder-download", summary, body, actions, hints, -1i32);
         bus.call_method(

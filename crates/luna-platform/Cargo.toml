@@ -24,6 +24,10 @@ serde_json = "1"
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 sha2 = "0.10"
+# LocalSend: its own certificate, with the AWS-LC already there, and the
+# multicast socket, shared with the LocalSend app of the same computer.
+rcgen = { version = "0.14.12", default-features = false, features = ["crypto", "aws_lc_rs"] }
+socket2 = { version = "0.6", features = ["all"] }
 # The requests of «Compartir esta carpeta» and LocalSend; already among the crates.
 httparse = "1.10"
 sysinfo = { version = "0.37", default-features = false, features = ["disk", "network"] }

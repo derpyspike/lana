@@ -921,6 +921,24 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 - **SHR-07** Pictures, sound, video and plain text are shown by the browser; the rest, also web pages, are only saved. Parts of a file (`Range`) can be asked for, with an `ETag` so that a download only goes on with the same file. No page runs anything (CSP). At most 5000 rows in a page, which says how many more there are; one folder read at a time. At most 32 connections, 12 from one address, 16 KB of headers and some 10 s to send them; when they are full, those that have not shown the link give way.
 - **SHR-08** The window has the QR code of the link, always dark on white, and what has been taken: how many, the last and by which address. Closed, the folder goes on being shared and a button in the status bar opens it again. «Dejar de compartir» or closing Lana cuts also what is under way.
 
+### LocalSend (LSD) *(Lana)*
+
+- **LSD-01** «Enviar con LocalSend…» in the menu of files and folders, several at once; not in the trash nor as administrator. Of a folder, all its files with their paths; links inside it are left out, and so are empty folders. At most 10,000 files, and when receiving 1000 folders.
+- **LSD-02** Its window looks for devices while it is open: the 253 addresses beside this computer's on cable and Wi-Fi are asked (`/info`; never beside a public address), and what others announce by multicast is listened to. No TCP port is opened for sending, and nothing is announced unless receiving is on. A device is one row, known by its certificate.
+- **LSD-03** Searched for by name, model or address; ↑ ↓ choose, Intro sends, Esc closes. The device chosen stays chosen when others come to the list; if it goes, none is.
+- **LSD-04** «Buscar esta dirección» calls a name or address that was typed (Tailscale's too), with its port if it is another. What is found is chosen, not sent to. If not: no such name, nobody answers, or not an encrypted LocalSend.
+- **LSD-05** Always encrypted. The certificate of who answers is compared with the one found before anything is told; if it is another, nothing is sent.
+- **LSD-06** The other side is told names, sizes and dates, and only what it accepts is sent. A file that has changed size since is left out and named.
+- **LSD-07** If it asks for a PIN, so does the window.
+- **LSD-08** With the window closed it goes on, and a button of the status bar opens it. «Detener» stops it and tells the other side.
+- **LSD-10** Receiving is off until it is turned on in the settings; then on port 53317, TCP and UDP, for as long as a window of Lana's is open. Only addresses of private networks and Tailscale's are answered.
+- **LSD-11** Each time it is asked, in a corner of the window: who (name, model, address), which files, how much, and whether it fits. It takes no keys and its buttons wait 0.7 s, so that nobody says yes by accident. After 5 minutes it is a no. Also a notification of the desktop.
+- **LSD-12** All goes into Downloads/LocalSend. No name leaves that folder; characters that turn writing around are taken out. Nothing is written over: a file or a folder already there gives the new one another name.
+- **LSD-13** One transfer at a time. An address that was told no, or that asks and leaves more than once, waits before it can ask again: 10 s, 30, 90… up to an hour.
+- **LSD-14** A file is written under another name until it is whole: not a byte more nor less than was said, and with its SHA-256 if it was told. What is cut leaves nothing half done; what came whole stays.
+- **LSD-15** While it receives, Lana is announced on cable and Wi-Fi (three times, when it starts and when the window for sending opens) and answers to those that announce themselves. Nobody is listed or called without showing the certificate they claim.
+- **LSD-16** The certificate is made once and kept in `~/.local/share/lana/localsend.identity`, only for its owner. The name others see is the computer's, or the one in the settings.
+
 ### Batch rename (REN)
 
 - **REN-01** [C] F2 with several selected. Dialog 720×560, title «Renombrar %1 elementos». At the top «Cambiar:» with four modes: «Buscar y reemplazar» (Find and replace), «Plantilla y numeración» (Template and numbering), «Añadir texto» (Add text), «Mayúsculas y minúsculas» (Upper and lower case). Checkbox «No tocar la extensión» (Do not touch the extension) (checked). Preview «Nombre actual» / «Nombre nuevo». Buttons «Renombrar» (default) and Cancel. Initial focus on «Buscar:».

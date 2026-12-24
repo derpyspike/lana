@@ -288,7 +288,7 @@ fn temporary(dest: &Path) -> PathBuf {
 
 /// Renames only if `to` is free. Where the system can do both at once
 /// (Linux) nothing can slip in between; elsewhere it looks first.
-pub(crate) fn rename_to_free(from: &Path, to: &Path) -> io::Result<()> {
+pub fn rename_to_free(from: &Path, to: &Path) -> io::Result<()> {
     #[cfg(target_os = "linux")]
     {
         use rustix::fs::{renameat_with, RenameFlags, CWD};

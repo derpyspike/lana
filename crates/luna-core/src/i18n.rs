@@ -58,6 +58,7 @@ pub fn tr(lang: Lang, es: &'static str) -> &'static str {
         .chain(crate::i18n_ui_open::EN)
         .chain(crate::i18n_ui_paper::EN)
         .chain(crate::i18n_ui_share::EN)
+        .chain(crate::i18n_ui_localsend::EN)
         .chain(crate::i18n_ui_places::EN)
         .chain(crate::i18n_ui_search::EN)
         .chain(crate::i18n_ui_media::EN)

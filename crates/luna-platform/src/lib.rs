@@ -13,6 +13,7 @@ pub mod chooser_bus;
 pub mod clipboard;
 pub mod devices;
 mod http;
+pub mod localsend;
 pub mod noctalia;
 pub mod notify;
 pub mod paperless;

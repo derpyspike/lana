@@ -79,6 +79,7 @@ one item not started is continuous integration on all three systems.
   from your desktop's icon theme, with the bundled Yaru icons for anything missing.
 - **Gallery:** the photos and videos of a folder and its subfolders in rows, by the month they were taken; Enter shows one on the whole screen, with zoom, slideshow and what the camera wrote.
 - **Share this folder:** a read-only web page of it, with a secret link and its QR code, over Tailscale or the local network.
+- **LocalSend:** files and folders to and from the LocalSend apps of the same network, always encrypted. Receiving is off until you turn it on, and asks each time.
 - **Paperless-ngx:** its inbox, tags, correspondents and types as folders, with its search and previews; copy a document out, or drop a file in to upload it.
 - **Syncthing:** the folders it syncs are marked (up to date, syncing, conflict), and «Conflicts» shows both versions of each file so that you can keep one.
 - **Taildrop:** send files to any device of your Tailscale network from their menu, searching the devices by name or address; what other devices send you lands in `~/Downloads/Taildrop` while Lana is open.
@@ -113,7 +114,7 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 846 tests
+cargo test    # 866 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,

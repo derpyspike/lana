@@ -600,6 +600,7 @@ pub struct App {
     ui_sync: ui_sync::State,
     ui_paper: ui_paper::State,
     ui_share: ui_share::State,
+    ui_localsend: ui_localsend::State,
     ui_places: ui_places::State,
     ui_search: ui_search::State,
     ui_media: ui_media::State,
@@ -798,6 +799,7 @@ impl App {
             ui_sync: Default::default(),
             ui_paper: Default::default(),
             ui_share: Default::default(),
+            ui_localsend: Default::default(),
             ui_places: Default::default(),
             ui_search: Default::default(),
             ui_media: Default::default(),
@@ -2393,6 +2395,7 @@ impl App {
             || self.ui_remote_keys(ctx)
             || self.ui_paper_keys()
             || self.ui_share_keys()
+            || self.ui_localsend_keys(ctx)
         {
             return;
         }
@@ -3714,7 +3717,10 @@ impl App {
         if self.tool(ui, button(4), "info", 14.0, true, self.ui_media_pane_on(), tip).clicked() {
             self.ui_media_pane_toggle();
         }
-        let last = if self.ui_share_button(ui, button(5)) { 5 } else { 4 }; // SHR-08
+        let mut last = if self.ui_share_button(ui, button(5)) { 5 } else { 4 }; // SHR-08
+        if self.ui_localsend_button(ui, button(last + 1)) {
+            last += 1; // LSD-08
+        }
         let room = Rect::from_min_max(pos2(button(last).right() + 12.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()));
         let color = if self.note.is_some() { self.theme.fg } else { self.theme.fg_dim };
         self.text_in(ui.painter(), room, true, &self.status_text(), self.ui_text(), c(color), PLAIN);
@@ -3967,6 +3973,7 @@ impl App {
             if folder && !self.ui_places_virtual_here() {
                 self.ui_share_row(ui, &e.path); // SHR-01
             }
+            self.ui_localsend_row(ui); // LSD-01
             self.ui_media_item_menu(ui, e);
             self.ui_tools_item_git(ui, e); // MNU-36
             self.ui_open_item_menu_end(ui);
@@ -4632,6 +4639,7 @@ impl App {
         self.poll_jobs(&ctx);
         self.ui_settings_poll(&ctx);
         self.ui_open_poll(&ctx);
+        self.ui_localsend_poll(&ctx);
         self.ui_sync_poll(&ctx);
         self.ui_paper_poll(&ctx);
         self.ui_places_poll(&ctx);
@@ -4800,6 +4808,7 @@ impl App {
         self.ui_remote_windows(&ctx);
         self.ui_paper_windows(&ctx);
         self.ui_share_window(&ctx);
+        self.ui_localsend_windows(&ctx);
         self.ui_admin_windows(&ctx);
 
         // An edit whose row is no longer drawn has no field to end it.
@@ -4816,6 +4825,8 @@ mod panes;
 mod ui_admin;
 #[path = "ui_chooser.rs"]
 mod ui_chooser;
+#[path = "ui_localsend.rs"]
+mod ui_localsend;
 #[path = "ui_look.rs"]
 mod ui_look;
 #[path = "ui_media.rs"]

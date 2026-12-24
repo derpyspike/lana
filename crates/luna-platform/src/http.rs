@@ -17,6 +17,8 @@ pub(crate) struct Request {
     pub path: String,
     pub query: String,
     pub length: Option<u64>,
+    /// The body comes in pieces, each with its length.
+    pub chunked: bool,
     pub range: Option<String>,
     pub if_range: Option<String>,
     /// What of the body came with the headers.
@@ -69,15 +71,189 @@ pub(crate) fn read_request(stream: &mut impl Read) -> io::Result<Request> {
                 }
                 request.length = Some(n);
             } else if h.name.eq_ignore_ascii_case("transfer-encoding") {
-                return Err(bad("no chunked requests"));
+                if request.chunked || !value.eq_ignore_ascii_case("chunked") {
+                    return Err(bad("unknown encoding"));
+                }
+                request.chunked = true;
             } else if h.name.eq_ignore_ascii_case("range") {
                 request.range = Some(value.to_string());
             } else if h.name.eq_ignore_ascii_case("if-range") {
                 request.if_range = Some(value.to_string());
             }
         }
+        // Both is the other way of hiding one request in another.
+        if request.chunked && request.length.is_some() {
+            return Err(bad("two lengths"));
+        }
         request.rest = buf.split_off(head);
         return Ok(request);
+    }
+}
+
+/// The answer of a server up to its body.
+pub(crate) fn read_answer<R: Read>(stream: &mut R) -> io::Result<(u16, Body<'_, R>)> {
+    let bad = |why: &str| io::Error::new(io::ErrorKind::InvalidData, why.to_string());
+    let mut buf = Vec::new();
+    let mut chunk = [0u8; 2048];
+    loop {
+        let mut headers = [httparse::EMPTY_HEADER; 64];
+        let mut parsed = httparse::Response::new(&mut headers);
+        let done = parsed.parse(&buf).map_err(|_| bad("not HTTP"))?;
+        let httparse::Status::Complete(head) = done else {
+            if buf.len() > MAX_HEAD {
+                return Err(bad("headers too long"));
+            }
+            let n = stream.read(&mut chunk)?;
+            if n == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            buf.extend_from_slice(&chunk[..n]);
+            continue;
+        };
+        let status = parsed.code.unwrap_or_default();
+        let (mut length, mut chunked) = (None, false);
+        for h in parsed.headers.iter() {
+            let value = std::str::from_utf8(h.value).unwrap_or_default().trim();
+            if h.name.eq_ignore_ascii_case("content-length") {
+                length = Some(value.parse().map_err(|_| bad("bad length"))?);
+            } else if h.name.eq_ignore_ascii_case("transfer-encoding") {
+                chunked = value.eq_ignore_ascii_case("chunked");
+            }
+        }
+        let rest = buf.split_off(head);
+        if (100..200).contains(&status) {
+            // «Go on»: the answer itself comes after it.
+            buf = rest;
+            continue;
+        }
+        let length = if status == 204 { Some(0) } else { length };
+        return Ok((status, Body::new(stream, rest, length, chunked)));
+    }
+}
+
+/// How much of a body is still to come.
+enum Left {
+    /// This many bytes.
+    Bytes(u64),
+    /// In pieces: what is left of this one, and whether one came before
+    /// (its end of line is still to be read).
+    Chunk(u64, bool),
+    /// Until the other side closes.
+    Closing,
+    Nothing,
+}
+
+/// The body of a request or an answer, read to its end and no further.
+pub(crate) struct Body<'a, R> {
+    from: &'a mut R,
+    /// What came with the headers, and how much of it has been given.
+    rest: Vec<u8>,
+    given: usize,
+    left: Left,
+}
+
+impl<'a, R: Read> Body<'a, R> {
+    /// Of an answer: with no length, all that comes until it closes.
+    fn new(from: &'a mut R, rest: Vec<u8>, length: Option<u64>, chunked: bool) -> Self {
+        let left = match (chunked, length) {
+            (true, _) => Left::Chunk(0, false),
+            (false, Some(n)) => Left::Bytes(n),
+            (false, None) => Left::Closing,
+        };
+        Body { from, rest, given: 0, left }
+    }
+
+    /// Of a request: with no length there is none.
+    pub(crate) fn of(from: &'a mut R, request: &mut Request) -> Self {
+        let length = if request.chunked { None } else { Some(request.length.unwrap_or(0)) };
+        Body::new(from, std::mem::take(&mut request.rest), length, request.chunked)
+    }
+
+    /// All of it, when it is not longer than `most`.
+    pub(crate) fn whole(mut self, most: usize) -> io::Result<Vec<u8>> {
+        let mut out = Vec::new();
+        let read = self.by_ref().take(most as u64 + 1).read_to_end(&mut out)?;
+        if read > most {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "body too long"));
+        }
+        Ok(out)
+    }
+
+    fn raw(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let waiting = &self.rest[self.given..];
+        if waiting.is_empty() {
+            return self.from.read(buf);
+        }
+        let n = waiting.len().min(buf.len());
+        buf[..n].copy_from_slice(&waiting[..n]);
+        self.given += n;
+        Ok(n)
+    }
+
+    /// A line of those between the pieces: short, always.
+    fn line(&mut self) -> io::Result<String> {
+        let mut line = Vec::new();
+        let mut one = [0u8];
+        loop {
+            if self.raw(&mut one)? == 0 {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            if one[0] == b'\n' {
+                break;
+            }
+            line.push(one[0]);
+            if line.len() > 256 {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "bad chunk"));
+            }
+        }
+        Ok(String::from_utf8_lossy(&line).trim_end_matches('\r').to_string())
+    }
+}
+
+impl<R: Read> Read for Body<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let bad = || io::Error::new(io::ErrorKind::InvalidData, "bad chunk");
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        if let Left::Chunk(0, before) = self.left {
+            if before && !self.line()?.is_empty() {
+                return Err(bad());
+            }
+            let line = self.line()?;
+            let digits = line.split(';').next().unwrap_or_default().trim();
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err(bad());
+            }
+            let size = u64::from_str_radix(digits, 16).map_err(|_| bad())?;
+            if size == 0 {
+                // What may follow the last piece, up to an empty line.
+                for _ in 0..32 {
+                    if self.line()?.is_empty() {
+                        self.left = Left::Nothing;
+                        return Ok(0);
+                    }
+                }
+                return Err(bad());
+            }
+            self.left = Left::Chunk(size, true);
+        }
+        let most = match self.left {
+            Left::Nothing | Left::Bytes(0) => return Ok(0),
+            Left::Bytes(n) | Left::Chunk(n, _) => usize::try_from(n).unwrap_or(usize::MAX).min(buf.len()),
+            Left::Closing => buf.len(),
+        };
+        let n = self.raw(&mut buf[..most])?;
+        match &mut self.left {
+            Left::Bytes(left) | Left::Chunk(left, _) => {
+                if n == 0 {
+                    return Err(io::ErrorKind::UnexpectedEof.into());
+                }
+                *left -= n as u64;
+            }
+            Left::Closing | Left::Nothing => {}
+        }
+        Ok(n)
     }
 }
 
@@ -172,13 +348,61 @@ mod tests {
             &b"hello there\r\n\r\n"[..],
             b"GET / HTTP/1.1\r\nHost: h\r\n",
             b"POST / HTTP/1.1\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\n",
-            b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n",
+            b"POST / HTTP/1.1\r\nTransfer-Encoding: gzip, chunked\r\n\r\n",
+            b"POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\nContent-Length: 5\r\n\r\n",
             b"POST / HTTP/1.1\r\nContent-Length: -1\r\n\r\n",
         ] {
             assert!(read_request(&mut &bad[..]).is_err(), "{}", String::from_utf8_lossy(bad));
         }
         let long = format!("GET /{} HTTP/1.1\r\n\r\n", "a".repeat(20_000));
         assert!(read_request(&mut long.as_bytes()).is_err());
+    }
+
+    /// A byte at a time: the worst a network can do.
+    struct Slow<'a>(&'a [u8]);
+    impl Read for Slow<'_> {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            let n = self.0.len().min(buf.len()).min(1);
+            buf[..n].copy_from_slice(&self.0[..n]);
+            self.0 = &self.0[n..];
+            Ok(n)
+        }
+    }
+
+    #[test]
+    fn lsd_bodies_end_where_they_say() {
+        let head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+        let read = |body: &str, most| {
+            let text = format!("{head}{body}");
+            let mut slow = Slow(text.as_bytes());
+            let mut request = read_request(&mut slow)?;
+            Body::of(&mut slow, &mut request).whole(most)
+        };
+        assert_eq!(read("4\r\nhola\r\nA;x=1\r\n, mundo 12\r\n0\r\n\r\nNEXT", 100).unwrap(), b"hola, mundo 12");
+        assert_eq!(read("0\r\nTrailer: 1\r\n\r\n", 100).unwrap(), b"");
+        for bad in [
+            "4\r\nho",
+            "zz\r\nhola\r\n0\r\n\r\n",
+            "\r\n",
+            "+4\r\nhola\r\n0\r\n\r\n",
+            "4\r\nholaX\r\n0\r\n\r\n",
+            "fffffffffffffffff\r\n",
+        ] {
+            assert!(read(bad, 100).is_err(), "{bad:?}");
+        }
+        assert!(read("4\r\nhola\r\n0\r\n\r\n", 3).is_err());
+        let answer = |text: &str| {
+            let mut slow = Slow(text.as_bytes());
+            let (status, body) = read_answer(&mut slow)?;
+            Ok::<_, io::Error>((status, body.whole(100)?))
+        };
+        assert_eq!(answer("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nabcd").unwrap(), (200, b"ab".to_vec()));
+        assert_eq!(
+            answer("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 403 No\r\n\r\nabcd").unwrap(),
+            (403, b"abcd".to_vec())
+        );
+        assert_eq!(answer("HTTP/1.1 204 No\r\n\r\n").unwrap(), (204, Vec::new()));
+        assert!(answer("HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nabcd").is_err());
     }
 
     #[test]

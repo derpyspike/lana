@@ -41,7 +41,7 @@ pub enum NetKind {
 }
 
 /// Whether an address is of those Tailscale gives (100.64.0.0/10).
-fn of_tailscale(address: Ipv4Addr) -> bool {
+pub(crate) fn of_tailscale(address: Ipv4Addr) -> bool {
     let [a, b, ..] = address.octets();
     a == 100 && (64..128).contains(&b)
 }
@@ -223,19 +223,19 @@ impl Drop for Share {
 }
 
 /// A connection being served.
-struct Client {
-    number: u64,
-    from: IpAddr,
+pub(crate) struct Client {
+    pub number: u64,
+    pub from: IpAddr,
     /// It showed the secret of the link.
-    known: bool,
+    pub known: bool,
     /// To cut it from another thread.
-    stream: TcpStream,
+    pub stream: TcpStream,
 }
 
 /// SHR-07: room for one more from that address. Whoever has not shown the
 /// link gives way, the oldest first, so that nobody without it can fill
 /// the places of those who have it.
-fn make_room(clients: &mut Vec<Client>, from: IpAddr) -> bool {
+pub(crate) fn make_room(clients: &mut Vec<Client>, from: IpAddr) -> bool {
     let of_address = clients.iter().filter(|c| c.from == from).count() >= MAX_OF_ADDRESS;
     if !of_address && clients.len() < MAX_CLIENTS {
         return true;
@@ -250,7 +250,7 @@ fn make_room(clients: &mut Vec<Client>, from: IpAddr) -> bool {
 /// Closing is not enough: a program being started at that moment has a
 /// copy of every open file until it begins, and the port would go on
 /// taking connections meanwhile. This ends it for all the copies.
-fn deafen(listener: &TcpListener) {
+pub(crate) fn deafen(listener: &TcpListener) {
     #[cfg(unix)]
     let _ = rustix::net::shutdown(listener, rustix::net::Shutdown::Both);
     #[cfg(not(unix))]
