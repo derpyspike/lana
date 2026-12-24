@@ -401,6 +401,58 @@ pub fn by_name(request: &Request, cancel: &AtomicBool, deliver: &mut dyn FnMut(V
     finish(out, stopped())
 }
 
+/// ADM-32: the same below an administrator's folder (`admin:///etc`): each
+/// folder is asked of the helper, which can already list them, and the
+/// looking is done here, with the user's own rights.
+pub fn by_name_as_admin(request: &Request, ops: &dyn crate::admin::Ops, lang: Lang, cancel: &AtomicBool, deliver: &mut dyn FnMut(Vec<Entry>)) -> Outcome {
+    use crate::admin::{self, Type};
+    let matcher = Matcher::new(&request.pattern);
+    let stopped = || cancel.load(Ordering::Relaxed);
+    let skipped = |path: &Path| request.skip.iter().any(|s| path.starts_with(s));
+    let root = admin::local_part(&request.root);
+    let skip_none = skipped(&root);
+    let mut out = Batches::new(deliver);
+    let mut queue = VecDeque::from([root.clone()]);
+    while let Some(dir) = queue.pop_front() {
+        if stopped() || out.full() {
+            break;
+        }
+        let items = match ops.list(&dir) {
+            Ok(items) => items,
+            // The first one: there is no permission, or no helper.
+            Err(e) if dir == root => {
+                return Outcome {
+                    error: Some(e.message(lang)),
+                    ..Outcome::default()
+                }
+            }
+            Err(_) => continue,
+        };
+        let shown = admin::to_admin(&dir);
+        for item in items {
+            if out.full() {
+                break;
+            }
+            let entry = item.entry(&shown);
+            if !request.show_hidden && entry.hidden {
+                continue;
+            }
+            // Never through a link.
+            if item.kind == Type::Dir {
+                let sub = dir.join(&item.name);
+                if skip_none || !skipped(&sub) {
+                    queue.push_back(sub);
+                }
+            }
+            if matcher.matches(&item.name) {
+                out.push(entry);
+            }
+        }
+        out.tick();
+    }
+    finish(out, stopped())
+}
+
 fn finish(mut out: Batches, cancelled: bool) -> Outcome {
     // SRCH-15: a cancelled search does not finish, it just stops.
     if !cancelled {

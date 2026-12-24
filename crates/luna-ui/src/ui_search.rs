@@ -128,8 +128,8 @@ impl App {
     pub(super) fn ui_search_act(&mut self, ctx: &egui::Context, act: Act) {
         match act {
             Act::Reveal(path) => {
-                if let Some(folder) = path.parent() {
-                    self.go(ctx, folder.to_owned());
+                if let Some(folder) = luna_core::admin::parent(&path) {
+                    self.go(ctx, folder);
                     self.select_after = vec![path];
                 }
             }
@@ -346,18 +346,12 @@ impl App {
 
     // ---- the search ----
 
-    /// PAN-65: there is no search in the trash, the virtual places nor
-    /// root's folders: «Subcarpetas» and «Contenido» are not there, and
+    /// PAN-65: there is no search in the trash nor the virtual places:
+    /// «Subcarpetas» and «Contenido» are not there, and
     /// Intro does nothing (Luna 1.5.1 still searched with Intro there,
     /// a search that could find nothing).
     pub(super) fn searchable(&self) -> bool {
-        !self.in_trash() && !self.ui_places_virtual_here() && !self.ui_admin_here()
-    }
-
-    /// Is a search below the folder running now?
-    #[cfg(test)]
-    pub(super) fn ui_search_running(&self) -> bool {
-        self.search.running.is_some()
+        !self.in_trash() && !self.ui_places_virtual_here()
     }
 
     fn have(&mut self, program: &'static str) -> bool {
@@ -367,7 +361,7 @@ impl App {
     /// SRCH-06, SRCH-07: a search of the text of the filter, on a thread of
     /// its own, in place of the one there was. `enter` searches with any
     /// length (SRCH-03).
-    fn search_start(&mut self, ctx: &egui::Context, enter: bool) {
+    pub(super) fn search_start(&mut self, ctx: &egui::Context, enter: bool) {
         self.search.typed_at = None;
         let contents = self.search.contents;
         if !self.searchable() || !search::worth_searching(&self.filter_text, contents, enter) {
@@ -383,6 +377,9 @@ impl App {
             Some(fake) => std::process::Command::new(fake),
             None => run::background_command("rg"),
         });
+        // ADM-32: root's folders are listed by the helper.
+        let helper = self.ui_admin_here().then(|| self.ui_admin_ops());
+        let lang = self.lang;
         let cancel = Arc::new(AtomicBool::new(false));
         let (tx, rx) = channel();
         let (flag, ctx) = (cancel.clone(), ctx.clone());
@@ -393,9 +390,10 @@ impl App {
                     ctx.request_repaint();
                 }
             };
-            let outcome = match program {
-                Some(program) => search::by_contents(&request, program, &flag, &mut deliver),
-                None => search::by_name(&request, &flag, &mut deliver),
+            let outcome = match (helper, program) {
+                (Some(ops), _) => search::by_name_as_admin(&request, &*ops, lang, &flag, &mut deliver),
+                (None, Some(program)) => search::by_contents(&request, program, &flag, &mut deliver),
+                (None, None) => search::by_name(&request, &flag, &mut deliver),
             };
             let _ = tx.send(Found::Over(outcome));
             ctx.request_repaint();
@@ -485,6 +483,11 @@ impl App {
         // listed again.
         if self.search.results.is_some() && self.search.generation != self.generation && !self.loading {
             self.search.generation = self.generation;
+            if self.ui_admin_here() {
+                // Whether root's files are still there only the helper can
+                // say: it is looked for again.
+                return self.search_start(ctx, true);
+            }
             if let Some(results) = self.search.results.as_mut() {
                 results.retain(|e| std::fs::symlink_metadata(&e.path).is_ok());
             }
@@ -515,7 +518,7 @@ impl App {
         egui::Popup::menu(&resp).show(|ui| self.limits_menu(ui));
         let searchable = self.searchable();
         let have_rg = self.ui_search.rg.is_some() || self.have("rg");
-        if searchable && have_rg && self.bar_button(ui, &mut right, y, self.t("Contenido"), self.search.contents).clicked() {
+        if searchable && have_rg && !self.ui_admin_here() && self.bar_button(ui, &mut right, y, self.t("Contenido"), self.search.contents).clicked() {
             // SRCH-03: «Contenido» brings «Subcarpetas» with it.
             self.search.contents = !self.search.contents;
             if self.search.contents {

@@ -567,6 +567,63 @@ fn prv_70_74_the_preview_pane_follows_the_selection() {
 }
 
 #[test]
+fn prv_75_76_in_the_pane_a_photo_zooms_and_an_archive_opens() {
+    let files = [("foto.png", png(3000, 2000)), ("paquete.zip", zip(&[("a.txt", b"uno"), ("b.txt", b"dos dos")]))];
+    let mut w = window("panel-cerca", 2, "", &files);
+    w.key(Key::F11);
+    w.select(&["foto.png"]);
+    w.until("the picture", |a| {
+        a.ui_media
+            .pane
+            .as_ref()
+            .is_some_and(|p| p.picture.is_some() && p.whole.is_some() && p.fit > 0.0)
+    });
+    // PRV-75: the wheel over it, and nothing else is moved.
+    let pane = |w: &Window| w.app().ui_media.pane.as_ref().map(|p| (p.view, p.fit, p.room)).unwrap();
+    let (view, fit, room) = pane(&w);
+    assert!(view.scale.is_none());
+    w.h.hover_at(room.center());
+    w.h.event(egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0.0, 60.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+        modifiers: egui::Modifiers::NONE,
+    });
+    for _ in 0..30 {
+        w.h.step();
+    }
+    assert!(pane(&w).0.scale.is_some_and(|s| s > fit));
+    // The whole file once it is needed, for the pane.
+    w.app_mut().ui_media.pane.as_mut().unwrap().view.scale = Some(1.0);
+    w.until("the larger picture", |a| {
+        a.ui_media
+            .pane
+            .as_ref()
+            .is_some_and(|p| p.full_asked && p.picture.as_ref().is_some_and(|t| t.resolution()[0] >= 2000))
+    });
+    // PRV-76: a title sorts, a double click opens; the Space window has
+    // no part in it.
+    w.select(&["paquete.zip"]);
+    w.until("the tree", |a| a.ui_media.pane.as_ref().is_some_and(|p| p.archive.is_some()));
+    w.act(Act::Sort {
+        column: TreeColumn::Name,
+        pane: true,
+    });
+    let p = w.app().ui_media.pane.as_ref().unwrap();
+    let names: Vec<_> = p.archive.as_ref().unwrap().tree.roots.iter().map(|n| n.name.clone()).collect();
+    assert_eq!(names, ["b.txt", "a.txt"]);
+    w.act(Act::Extract {
+        inner: "a.txt".into(),
+        pane: true,
+    });
+    w.until("the copy opened", |a| !a.opened.is_empty());
+    assert_eq!(std::fs::read(&w.app().opened[0]).unwrap(), b"uno");
+    assert_eq!(w.app().ui_media.pane.as_ref().unwrap().note, "Abierto «a.txt» (copia temporal)");
+    assert!(w.preview().is_none());
+}
+
+#[test]
 fn prv_73_a_wide_markdown_table_stays_inside_the_pane() {
     // Jenny's code review: tables whose cells are paragraphs pushed the
     // pane thousands of points to the right, out of the window.
@@ -611,7 +668,10 @@ fn prv_32_37_an_archive_shows_its_tree_and_a_member_opens() {
     assert!(p.facts.starts_with("3 archivos  ·  2 carpetas  ·  "), "{}", p.facts);
     assert!(p.facts.ends_with("\nDoble clic abre un archivo sin extraer el resto"), "{}", p.facts);
     // PRV-33: by name the other way round, folders last.
-    w.act(Act::Sort(TreeColumn::Name));
+    w.act(Act::Sort {
+        column: TreeColumn::Name,
+        pane: false,
+    });
     let names: Vec<String> = w.preview().unwrap().archive.as_ref().unwrap().tree.roots[0]
         .children
         .iter()
@@ -619,14 +679,20 @@ fn prv_32_37_an_archive_shows_its_tree_and_a_member_opens() {
         .collect();
     assert_eq!(names, ["c.png", "a.txt", "sub"]);
     // PRV-37: a member taken out to the private folder and opened (here, recorded).
-    w.act(Act::Extract("docs/a.txt".into()));
+    w.act(Act::Extract {
+        inner: "docs/a.txt".into(),
+        pane: false,
+    });
     w.until("the copy opened", |a| !a.opened.is_empty());
     let opened = w.app().opened[0].clone();
     assert!(opened.starts_with(w.base.join("cache").join("lana").join("members")), "{}", opened.display());
     assert_eq!(std::fs::read(&opened).unwrap(), b"uno");
     assert_eq!(w.preview().unwrap().note, "Abierto «a.txt» (copia temporal)");
     // A member that is not there.
-    w.act(Act::Extract("docs/no.txt".into()));
+    w.act(Act::Extract {
+        inner: "docs/no.txt".into(),
+        pane: false,
+    });
     w.until("the failure", |a| {
         a.ui_media.preview.as_ref().is_some_and(|p| p.note.starts_with("No se pudo extraer"))
     });

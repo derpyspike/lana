@@ -200,7 +200,7 @@ impl App {
     }
 
     /// Whatever does the operations: the helper, or the tests' stand-in.
-    fn ui_admin_ops(&mut self) -> Arc<dyn Ops> {
+    pub(super) fn ui_admin_ops(&mut self) -> Arc<dyn Ops> {
         if self.fake_bin.is_some() {
             let fake = self.ui_admin.fake.get_or_insert_with(|| {
                 Arc::new(Fake {
@@ -707,6 +707,7 @@ impl App {
                 self.acts.push(super::Act::UiAdmin(Act::Copies { preview: true }));
             }
         }
+        self.ui_search_item_reveal(ui, e);
         self.menu_line(ui);
         if self.menu_row(ui, "cut", self.t("Cortar"), "Ctrl+X", true) {
             self.acts.push(super::Act::Cut);
@@ -742,7 +743,7 @@ impl App {
             return self.selected();
         }
         let mut out: Vec<Entry> = Vec::new();
-        for e in self.listed.iter().chain(self.subs.values().flatten()) {
+        for e in self.ui_search_source().iter().chain(&self.listed).chain(self.subs.values().flatten()) {
             if self.selection.contains(&e.path) && !out.iter().any(|o| o.path == e.path) {
                 out.push(e.clone());
             }

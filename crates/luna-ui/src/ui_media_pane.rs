@@ -174,7 +174,7 @@ impl App {
             if !facts.text.is_empty() {
                 ui.add(egui::Label::new(facts).wrap());
             }
-            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p, false));
+            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p, true));
         });
         self.ui_media.pane = Some(p);
     }

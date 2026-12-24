@@ -527,9 +527,15 @@ impl App {
         }
     }
 
+    /// What the pane shows, or the Space window.
+    fn shown_in(&mut self, pane: bool) -> Option<&mut Preview> {
+        let p = if pane { &mut self.ui_media.pane } else { &mut self.ui_media.preview };
+        p.as_mut()
+    }
+
     /// PRV-33: a click on a title sorts by it; again, the other way round.
-    pub(super) fn sort_preview_tree(&mut self, column: TreeColumn) {
-        let Some(view) = self.ui_media.preview.as_mut().and_then(|p| p.archive.as_mut()) else {
+    pub(super) fn sort_preview_tree(&mut self, column: TreeColumn, pane: bool) {
+        let Some(view) = self.shown_in(pane).and_then(|p| p.archive.as_mut()) else {
             return;
         };
         if view.by == column {
@@ -542,13 +548,14 @@ impl App {
     }
 
     /// PRV-37, PRV-38: one member taken out to a private folder, on a thread.
-    pub(super) fn extract_member(&mut self, ctx: &egui::Context, inner: String) {
+    pub(super) fn extract_member(&mut self, ctx: &egui::Context, inner: String, pane: bool) {
         let lang = self.lang;
         let folders = self.media_folders();
-        let Some(p) = &mut self.ui_media.preview else { return };
+        let to = self.ui_media.tx.clone();
+        let Some(p) = self.shown_in(pane) else { return };
         let name = archive::member_file_name(&inner);
         p.note = tr(lang, "Extrayendo «%1»…").replace("%1", &name);
-        let (archive, tx, ctx) = (p.entry.path.clone(), self.ui_media.tx.clone(), ctx.clone());
+        let (archive, tx, ctx) = (p.entry.path.clone(), to, ctx.clone());
         std::thread::spawn(move || {
             let no_room = || tr(lang, "no hay sitio para la copia temporal").to_string();
             let result = match folders.map(|f| archive::private_dir(&f.user)) {
@@ -560,7 +567,7 @@ impl App {
                 }
                 _ => Err(no_room()),
             };
-            if tx.send(Msg::Extracted { archive, name, result }).is_ok() {
+            if tx.send(Msg::Extracted { pane, archive, name, result }).is_ok() {
                 ctx.request_repaint();
             }
         });
@@ -568,9 +575,9 @@ impl App {
 
     /// PRV-37: the copy is opened with its application, unless the preview
     /// has moved on to another file meanwhile.
-    pub(super) fn extracted(&mut self, ctx: &egui::Context, archive: &Path, name: &str, result: Result<PathBuf, String>) {
+    pub(super) fn extracted(&mut self, ctx: &egui::Context, pane: bool, archive: &Path, name: &str, result: Result<PathBuf, String>) {
         let lang = self.lang;
-        let Some(p) = self.ui_media.preview.as_mut().filter(|p| p.entry.path == archive) else {
+        let Some(p) = self.shown_in(pane).filter(|p| p.entry.path == archive) else {
             return;
         };
         match result {
@@ -723,7 +730,7 @@ impl App {
             if let Some((state, position, plan)) = player {
                 self.player_ui(ui, state, position, plan);
             }
-            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p, true));
+            ui.with_layout(egui::Layout::top_down(Align::Center), |ui| self.preview_content(ui, &mut p, false));
         });
         self.ui_media.preview = Some(p);
     }
@@ -805,9 +812,9 @@ impl App {
     }
 
     /// What fills the middle (PRV-15 to 41).
-    /// `closer`: a picture can be zoomed, moved and turned (PRV-62; the
-    /// Space window, not the pane).
-    pub(super) fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview, closer: bool) {
+    /// `pane`: not the Space window, but the pane (PRV-70), where a PDF is
+    /// its first page only (PRV-84).
+    pub(super) fn preview_content(&mut self, ui: &mut egui::Ui, p: &mut Preview, pane: bool) {
         let area = ui.available_size();
         let scroll = p.scroll.take().map(|down| if down { -area.y } else { area.y });
         match p.kind {
@@ -856,12 +863,12 @@ impl App {
             }
             Some(Kind::Archive) if p.archive.is_some() => {
                 if let Some(view) = &mut p.archive {
-                    self.archive_tree(ui, view, scroll);
+                    self.archive_tree(ui, view, scroll, pane);
                 }
             }
-            Some(Kind::Pdf | Kind::Office) if closer && p.doc.is_some() => self.ui_media_pdf(ui, p),
+            Some(Kind::Pdf | Kind::Office) if !pane && p.doc.is_some() => self.ui_media_pdf(ui, p),
             _ => match p.picture.clone() {
-                Some(tex) if closer && p.whole.is_some() => self.closer_picture(ui, p, &tex, area),
+                Some(tex) if p.whole.is_some() => self.closer_picture(ui, p, &tex, area, pane),
                 Some(tex) => {
                     // PRV-10: fitted again as the window changes, never enlarged.
                     let ppp = ui.ctx().pixels_per_point();
@@ -892,7 +899,7 @@ impl App {
     /// PRV-62 to 66: a picture to look at closer: the wheel or a pinch
     /// zooms at the pointer, a double click goes to 100 % and back, a drag
     /// moves it, and it turns by quarters. Only the view changes.
-    fn closer_picture(&mut self, ui: &mut egui::Ui, p: &mut Preview, tex: &egui::TextureHandle, area: egui::Vec2) {
+    fn closer_picture(&mut self, ui: &mut egui::Ui, p: &mut Preview, tex: &egui::TextureHandle, area: egui::Vec2, pane: bool) {
         let Some(whole) = p.whole else { return };
         let ppp = ui.ctx().pixels_per_point();
         let (rect, response) = ui.allocate_exact_size(area, Sense::click_and_drag());
@@ -951,19 +958,20 @@ impl App {
         let [tw, th] = tex.resolution();
         if !p.full_asked && zoom::needs_full((tw as u32, th as u32), whole, scale, cap) {
             p.full_asked = true;
-            self.load_full(ui.ctx(), p.entry.path.clone(), cap);
+            self.load_full(ui.ctx(), p.entry.path.clone(), cap, pane);
         }
     }
 
     /// PRV-66: the picture decoded again up to `cap` a side, for the same
     /// request: if the preview moved on meanwhile, it is for nobody.
-    fn load_full(&self, ctx: &egui::Context, path: PathBuf, cap: u32) {
+    fn load_full(&self, ctx: &egui::Context, path: PathBuf, cap: u32, pane: bool) {
         let (tx, ctx) = (self.ui_media.tx.clone(), ctx.clone());
-        let request = self.ui_media.requests.current();
+        let requests = if pane { &self.ui_media.pane_requests } else { &self.ui_media.requests };
+        let request = requests.current();
         std::thread::spawn(move || {
             if let Ok((image, _, _)) = pv::image(&path, (cap, cap)) {
                 let loaded = Loaded::Full(image);
-                if tx.send(Msg::Preview { request, pane: false, loaded }).is_ok() {
+                if tx.send(Msg::Preview { request, pane, loaded }).is_ok() {
                     ctx.request_repaint();
                 }
             }
@@ -971,11 +979,12 @@ impl App {
     }
 
     /// PRV-33 to 35: the tree of an archive, with its titles.
-    fn archive_tree(&mut self, ui: &mut egui::Ui, view: &mut ArchiveView, scroll: Option<f32>) {
+    fn archive_tree(&mut self, ui: &mut egui::Ui, view: &mut ArchiveView, scroll: Option<f32>, pane: bool) {
         let t = self.theme.clone();
         let (fg, dim) = (c(t.fg), c(t.fg_dim));
         let width = ui.available_width();
-        let (size_w, date_w) = (90.0, 140.0);
+        // In a narrow pane the names have the room of the dates.
+        let (size_w, date_w) = (90.0, if width < 400.0 { 0.0 } else { 140.0 });
         let name_w = (width - size_w - date_w).max(80.0);
         // The titles: a click sorts.
         let (head, _) = ui.allocate_exact_size(vec2(width, 24.0), Sense::hover());
@@ -984,7 +993,7 @@ impl App {
             (TreeColumn::Size, "Tamaño", head.left() + name_w, size_w),
             (TreeColumn::Modified, "Modificado", head.left() + name_w + size_w, date_w),
         ];
-        for (column, title, x, w) in titles {
+        for (column, title, x, w) in titles.into_iter().filter(|t| t.3 > 0.0) {
             let cell = Rect::from_min_size(pos2(x, head.top()), vec2(w, head.height()));
             let resp = ui.interact(cell, ui.scope_id().with(("titulo del comprimido", title)), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ColumnHeader, true, self.t(title)));
@@ -1011,7 +1020,7 @@ impl App {
                 ));
             }
             if resp.clicked() {
-                self.media_act(Act::Sort(column));
+                self.media_act(Act::Sort { column, pane });
             }
         }
         ui.painter().hline(head.x_range(), head.bottom() - 0.5, Stroke::new(1.0, c(t.muted)));
@@ -1059,13 +1068,18 @@ impl App {
                         format::date(node.mtime, self.dates, self.lang)
                     };
                     let date_cell = Rect::from_min_size(pos2(rect.left() + name_w + size_w, rect.top()), vec2(date_w, row_h)).shrink2(vec2(6.0, 0.0));
-                    self.text_in(p, date_cell, false, &date, self.ui_text(), dim, PLAIN);
+                    if date_w > 0.0 {
+                        self.text_in(p, date_cell, false, &date, self.ui_text(), dim, PLAIN);
+                    }
                     // PRV-37: a double click opens a file; a folder only
                     // opens or closes.
                     if node.is_dir && (resp.clicked() || resp.double_clicked()) {
                         toggle = Some(node.path.clone());
                     } else if !node.is_dir && resp.double_clicked() {
-                        self.media_act(Act::Extract(node.path.clone()));
+                        self.media_act(Act::Extract {
+                            inner: node.path.clone(),
+                            pane,
+                        });
                     }
                 }
             });

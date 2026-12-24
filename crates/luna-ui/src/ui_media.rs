@@ -115,9 +115,9 @@ pub(super) enum Act {
     /// PRV-08: RePág (false) and AvPág (true).
     Page(bool),
     /// PRV-37: a double click on a member of the archive shown.
-    Extract(String),
+    Extract { inner: String, pane: bool },
     /// PRV-33: a click on a title of the tree of an archive.
-    Sort(luna_media::archive::Column),
+    Sort { column: luna_media::archive::Column, pane: bool },
     /// GAL-10 to 14.
     Full(gallery::Do),
 }
@@ -145,6 +145,7 @@ enum Msg {
     },
     /// PRV-37: a member of `archive` was taken out to `result`.
     Extracted {
+        pane: bool,
         archive: PathBuf,
         name: String,
         result: Result<PathBuf, String>,
@@ -913,8 +914,8 @@ impl App {
                 }
             }
             Act::Page(forward) => self.turn_preview_page(ctx, forward),
-            Act::Extract(inner) => self.extract_member(ctx, inner),
-            Act::Sort(column) => self.sort_preview_tree(column),
+            Act::Extract { inner, pane } => self.extract_member(ctx, inner, pane),
+            Act::Sort { column, pane } => self.sort_preview_tree(column, pane),
             Act::Full(what) => self.full_act(ctx, what),
         }
     }
@@ -949,7 +950,7 @@ impl App {
                     }
                 }
                 Msg::Details { path, sections } => self.full_got_details(path, sections),
-                Msg::Extracted { archive, name, result } => self.extracted(ctx, &archive, &name, result),
+                Msg::Extracted { pane, archive, name, result } => self.extracted(ctx, pane, &archive, &name, result),
             }
         }
         self.gallery_poll(ctx);

@@ -492,7 +492,7 @@ fn win_81_the_session_keeps_the_plain_folder() {
 }
 
 #[test]
-fn pan_65_no_search_below_roots_folder() {
+fn pan_65_below_roots_folder_names_but_not_contents() {
     let mut w = window("admin-buscar", 2, &["a.txt", "sub/b.txt"]);
     w.key(CTRL, egui::Key::F);
     w.h.step();
@@ -500,12 +500,55 @@ fn pan_65_no_search_below_roots_folder() {
     as_admin(&mut w);
     w.key(CTRL, egui::Key::F);
     w.h.step();
-    assert!(!w.app().searchable());
-    assert!(w.h.query_by_label("Subcarpetas").is_none());
+    assert!(w.app().searchable());
+    assert!(w.h.query_by_label("Subcarpetas").is_some());
     assert!(w.h.query_by_label("Contenido").is_none());
-    // Intro does not start a search that could find nothing.
-    w.h.event(egui::Event::Text("b".into()));
-    w.key(NONE, egui::Key::Enter);
+    assert!(w.h.query_by_label("Contenido").is_none());
+}
+
+/// ADM-32: below root's folder, by the helper's listings.
+#[test]
+#[cfg_attr(not(target_os = "linux"), ignore = "Open as administrator is Linux only (admin::SUPPORTED)")]
+fn adm_32_a_search_below_root_s_folder() {
+    let mut w = window(
+        "admin-buscar-debajo",
+        2,
+        &["nota.txt", "sub/", "sub/otra nota.txt", "sub/.nota", "fuera/", "fuera/nota.md"],
+    );
+    std::os::unix::fs::symlink(w.dir.join("fuera"), w.dir.join("sub/enlace")).unwrap();
+    let place = as_admin(&mut w);
+    let ctx = w.h.ctx.clone();
+    w.app_mut().filter_open = true;
+    w.app_mut().filter_text = "nota".into();
+    w.app_mut().search_start(&ctx, true);
+    w.until("the results", |a| a.search.outcome.is_some());
+    // Not the hidden one, and not through the link.
+    let found = |w: &Window| {
+        let mut v: Vec<_> = w.app().shown.iter().map(|e| e.path.clone()).collect();
+        v.sort();
+        v
+    };
+    let at = |p: &str| adm::to_admin(&adm::local_part(&place).join(p));
+    assert_eq!(found(&w), [at("fuera/nota.md"), at("nota.txt"), at("sub/otra nota.txt")]);
+    // The menu knows the result, and leads to its folder.
+    w.click("otra nota.txt", NONE);
+    menu(&mut w, "otra nota.txt");
+    assert!(has(&w, "Abrir una copia de solo lectura") && has(&w, "Renombrar…"));
+    close_menu(&mut w);
+    // One goes away: it is looked for again.
+    std::fs::remove_file(w.dir.join("nota.txt")).unwrap();
+    w.app_mut().reload(&ctx);
+    w.until("without it", |a| a.search.outcome.is_some() && a.shown.len() == 2);
+    w.app_mut()
+        .acts
+        .push(super::super::Act::UiSearch(super::super::ui_search::Act::Reveal(at("sub/otra nota.txt"))));
     w.h.step();
-    assert!(!w.app().ui_search_running());
+    w.settle();
+    assert_eq!(w.app().path, at("sub"));
+    // Without permission it says why, not «no results».
+    go(&mut w, &place);
+    refuse(&mut w, Some(Why::Cancelled));
+    w.app_mut().filter_text = "nota".into();
+    w.app_mut().search_start(&ctx, true);
+    w.until("the reason", |a| a.search.outcome.as_ref().is_some_and(|o| o.error.is_some()));
 }
