@@ -132,6 +132,18 @@ impl Identity {
     }
 }
 
+/// For a server whose certificate is known beforehand: [`connect`] looks at
+/// it, and shows none of ours.
+pub(crate) fn nameless() -> io::Result<Arc<ClientConfig>> {
+    let config = ClientConfig::builder_with_provider(provider())
+        .with_safe_default_protocol_versions()
+        .map_err(io::Error::other)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(AnyDevice))
+        .with_no_client_auth();
+    Ok(Arc::new(config))
+}
+
 fn provider() -> Arc<rustls::crypto::CryptoProvider> {
     Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
@@ -150,7 +162,7 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-fn fingerprint(certificate: &[u8]) -> String {
+pub(crate) fn fingerprint(certificate: &[u8]) -> String {
     hex(&Sha256::digest(certificate))
 }
 
@@ -342,7 +354,7 @@ fn read_peer(info: &Value, address: SocketAddr, fingerprint: String) -> Option<P
 
 /// A connection that never waits without looking whether it has to stop,
 /// nor for ever.
-struct Wire {
+pub(crate) struct Wire {
     stream: TcpStream,
     stop: Vec<Arc<AtomicBool>>,
     /// All that is being done has to be done by then.
@@ -418,15 +430,15 @@ impl Write for Wire {
 }
 
 /// A device spoken to, already encrypted and with its fingerprint known.
-struct Call {
-    tls: StreamOwned<ClientConnection, Wire>,
+pub(crate) struct Call {
+    pub(crate) tls: StreamOwned<ClientConnection, Wire>,
     fingerprint: String,
     host: String,
 }
 
 /// Calls a device. With `expected`, one with another fingerprint is told
 /// nothing: it is somebody else at the same address.
-fn connect(config: &Arc<ClientConfig>, address: SocketAddr, expected: Option<&str>, within: Duration, stop: &[Arc<AtomicBool>]) -> io::Result<Call> {
+pub(crate) fn connect(config: &Arc<ClientConfig>, address: SocketAddr, expected: Option<&str>, within: Duration, stop: &[Arc<AtomicBool>]) -> io::Result<Call> {
     let stream = TcpStream::connect_timeout(&address, within)?;
     let mut wire = Wire::new(stream, stop.to_vec())?;
     wire.until = Some(Instant::now() + within.max(Duration::from_secs(3)));

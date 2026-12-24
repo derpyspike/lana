@@ -4,8 +4,10 @@
 //! address, never through a proxy nor after a redirection, and is in no
 //! message.
 
+use crate::{http, localsend};
 use luna_core::syncthing::{self as core, Config, Folder, State};
 use serde_json::Value;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -18,6 +20,8 @@ const HOLD: u64 = 30;
 /// A folder is not walked for conflicts more often than this, nor for
 /// more than a twentieth of the time.
 const WALK: Duration = Duration::from_secs(10);
+/// The longest answer read.
+const MOST: usize = 32 << 20;
 const EVENTS: &str = "StateChanged,FolderSummary,FolderErrors,FolderPaused,FolderResumed,LocalIndexUpdated,ConfigSaved";
 
 /// SYN-01: where its settings may be, as Syncthing itself looks for them.
@@ -35,17 +39,57 @@ fn read(file: &Path) -> Option<Config> {
     core::config(&std::fs::read_to_string(file).ok()?, &dirs::home_dir().unwrap_or_default())
 }
 
+/// With HTTPS on, Syncthing has a certificate that nobody vouches for, for
+/// a name that is not its address. It is beside its settings: that one
+/// exactly, and no other, is who the key is told to.
+struct Pinned {
+    address: std::net::SocketAddr,
+    config: Arc<rustls::ClientConfig>,
+    fingerprint: String,
+}
+
+impl Pinned {
+    fn new(config: &Config, beside: &Path) -> Option<Pinned> {
+        use rustls::pki_types::{pem::PemObject as _, CertificateDer};
+        use std::net::ToSocketAddrs as _;
+        let certificate = CertificateDer::from_pem_file(beside.with_file_name("https-cert.pem")).ok()?;
+        Some(Pinned {
+            address: config.address.to_socket_addrs().ok()?.find(|a| a.ip().is_loopback())?,
+            config: localsend::nameless().ok()?,
+            fingerprint: localsend::fingerprint(&certificate),
+        })
+    }
+
+    fn get(&self, target: &str, key: &str, stop: &Arc<AtomicBool>) -> Option<Vec<u8>> {
+        let within = Duration::from_secs(3);
+        let mut call = localsend::connect(&self.config, self.address, Some(&self.fingerprint), within, std::slice::from_ref(stop)).ok()?;
+        let head = format!(
+            "GET {target} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nX-API-Key: {key}\r\n\r\n",
+            self.address
+        );
+        call.tls.write_all(head.as_bytes()).ok()?;
+        call.tls.flush().ok()?;
+        let (status, body) = http::read_answer(&mut call.tls).ok()?;
+        (status == 200).then(|| body.whole(MOST).ok()).flatten()
+    }
+}
+
 struct Client {
     agent: ureq::Agent,
     base: String,
     key: String,
+    pinned: Option<Pinned>,
+    stop: Arc<AtomicBool>,
 }
 
 impl Client {
-    fn new(config: &Config) -> Option<Client> {
-        if config.tls || config.key.is_empty() {
-            return None; // its own certificate: not spoken to yet
+    /// `file` is where its settings are; `stop` cuts what is being waited for.
+    fn new(config: &Config, file: &Path, stop: &Arc<AtomicBool>) -> Option<Client> {
+        // It goes into a header as it is.
+        if config.key.is_empty() || !config.key.bytes().all(|b| b.is_ascii_graphic()) {
+            return None;
         }
+        let pinned = if config.tls { Some(Pinned::new(config, file)?) } else { None };
         let agent = ureq::Agent::config_builder()
             .proxy(None)
             .max_redirects(0)
@@ -56,10 +100,17 @@ impl Client {
             agent: agent.into(),
             base: format!("http://{}", config.address),
             key: config.key.clone(),
+            pinned,
+            stop: stop.clone(),
         })
     }
 
     fn get(&self, path: &str, query: &[(&str, &str)]) -> Option<Value> {
+        if let Some(pinned) = &self.pinned {
+            let query: Vec<String> = query.iter().map(|(k, v)| format!("{k}={}", http::encode(v.as_bytes()))).collect();
+            let target = format!("{path}?{}", query.join("&"));
+            return serde_json::from_slice(&pinned.get(&target, &self.key, &self.stop)?).ok();
+        }
         let mut request = self.agent.get(format!("{}{path}", self.base)).header("X-API-Key", &self.key);
         for (k, v) in query {
             request = request.query(k, v);
@@ -143,9 +194,10 @@ impl Watch {
             };
             let mut walks = Walks::default();
             while !stop() {
-                let config = file.clone().or_else(config_file).and_then(|f| read(&f));
-                if let Some(config) = &config {
-                    if let Some(client) = Client::new(config) {
+                let file = file.clone().or_else(config_file);
+                let config = file.as_deref().and_then(read);
+                if let (Some(config), Some(file)) = (&config, &file) {
+                    if let Some(client) = Client::new(config, file, &stopped) {
                         follow(&client, &mut walks, &stop, &mut tell);
                     }
                 }
@@ -306,6 +358,74 @@ mod tests {
         assert!(asked.iter().all(|a| a.1), "{asked:?}");
         assert!(!asked.iter().any(|a| a.0.contains("robado")), "{asked:?}");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// SYN-02: over HTTPS, only the one with the certificate that is beside
+    /// the settings is told the key.
+    #[test]
+    fn syn_02_https_with_its_own_certificate() {
+        use rustls::pki_types::PrivatePkcs8KeyDer;
+        let made = || {
+            let key = rcgen::KeyPair::generate().unwrap();
+            // As Syncthing's: for the computer's name, not the address.
+            let params = rcgen::CertificateParams::new(vec!["a-computer".to_string()]).unwrap();
+            (params.self_signed(&key).unwrap().der().to_vec(), key.serialize_der())
+        };
+        let ((certificate, key), (other, _)) = (made(), made());
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(rustls::crypto::aws_lc_rs::default_provider()))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![certificate.clone().into()], PrivatePkcs8KeyDer::from(key).into())
+            .unwrap();
+        let (config, port) = (Arc::new(config), server.local_addr().unwrap().port());
+        let (tx, asked) = channel();
+        std::thread::spawn(move || {
+            for stream in server.incoming().flatten() {
+                let conn = rustls::ServerConnection::new(config.clone()).unwrap();
+                let mut tls = rustls::StreamOwned::new(conn, stream);
+                let Ok(request) = http::read_request(&mut tls) else { continue };
+                let _ = tx.send(format!("{}?{}", request.path, request.query));
+                let _ = http::write_head(&mut tls, 200, &[("Content-Length", "2")]);
+                let _ = tls.write_all(b"[]");
+                tls.conn.send_close_notify();
+                let _ = tls.flush();
+            }
+        });
+        let xml = format!(r#"<configuration><gui tls="true"><address>127.0.0.1:{port}</address><apikey>k</apikey></gui></configuration>"#);
+        let d = home("https", &xml);
+        let file = d.join("config.xml");
+        let config = read(&file).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        assert!(Client::new(&config, &file, &stop).is_none(), "no certificate, no key");
+        let pem = |der: &[u8]| {
+            let mut text = String::from("-----BEGIN CERTIFICATE-----\n");
+            text.push_str(&base64(der));
+            text + "\n-----END CERTIFICATE-----\n"
+        };
+        let ask = |der: &[u8]| {
+            std::fs::write(d.join("https-cert.pem"), pem(der)).unwrap();
+            Client::new(&config, &file, &stop).unwrap().get("/rest/x", &[("a", "1,2 3")])
+        };
+        assert_eq!(ask(&other), None, "somebody else at its address");
+        assert!(asked.try_recv().is_err(), "and told nothing");
+        assert_eq!(ask(&certificate), Some(serde_json::json!([])));
+        assert_eq!(asked.recv().unwrap(), "/rest/x?a=1%2C2%203");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    fn base64(bytes: &[u8]) -> String {
+        const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for three in bytes.chunks(3) {
+            let n = three.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - three.len()));
+            for i in 0..4 {
+                let letter = LETTERS[(n >> (18 - 6 * i) & 63) as usize] as char;
+                out.push(if i <= three.len() { letter } else { '=' });
+            }
+        }
+        out
     }
 
     /// Against a real one: LANA_SYNCTHING_CONFIG is the `config.xml` of a

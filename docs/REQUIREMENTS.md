@@ -888,7 +888,7 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 ### Syncthing *(Lana)*
 
 - **SYN-01** Its address, key and folders are read from its own `config.xml` (`$STHOMEDIR`, `$STCONFDIR`, `~/.local/state/syncthing`, `~/.config/syncthing`; `Syncthing` in the local data folder on macOS and Windows). Lana never writes there.
-- **SYN-02** Only the Syncthing of this computer is spoken to: a loopback address, or the loopback one when it listens on all; never another host, a proxy or a redirection. The key is in no message. One with HTTPS on is not spoken to yet (its conflicts still show).
+- **SYN-02** Only the Syncthing of this computer is spoken to: a loopback address, or the loopback one when it listens on all; never another host, a proxy or a redirection. The key is in no message. With HTTPS on, only the one whose certificate is the `https-cert.pem` beside its settings is told the key.
 - **SYN-03** A folder is: in sync, syncing, waiting (something is missing and nothing brings it), paused or with errors. Lana only reads: it never pauses, scans or changes anything.
 - **SYN-04** `NAME.sync-conflict-DATE-TIME-DEVICE.EXT` is a conflict copy of `NAME.EXT`. They are looked for in each folder, without following links nor going into `.stversions`, after Syncthing says something changed: at most every 10 s, and at most a twentieth of the time.
 - **SYN-06** On a thread of its own, held by Syncthing's events; with none answering, looked for again every 15 s, with no state but with the conflicts. `syncthing/marks` (on by default) turns all of it off.
