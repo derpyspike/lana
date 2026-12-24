@@ -406,3 +406,10 @@ looked over and corrected.
   crate more. The secret goes in the clear over the user's own session bus.
 - **Documents of Paperless are files in a cache, read-only** (PLX-05): other
   programs need a file, and what is written in it would never reach the server.
+- **A server of our own for shared folders** (`http.rs`, `share.rs`), on the
+  standard library and `httparse` (already there): one request for each
+  connection and nothing but reading. A web framework would bring far more
+  code to trust. `qrcodegen` for the code: no dependencies, no `unsafe`.
+- **Plain http for shared folders:** browsers warn against a certificate made
+  at home, and people learn to click through. Tailscale encrypts, so it is the
+  one chosen beforehand; elsewhere the window says that it is not encrypted.

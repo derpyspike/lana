@@ -31,6 +31,7 @@ mod i18n_ui_paper;
 mod i18n_ui_places;
 mod i18n_ui_remote;
 mod i18n_ui_search;
+mod i18n_ui_share;
 mod i18n_ui_term;
 mod i18n_ui_tools;
 pub mod icon_style;

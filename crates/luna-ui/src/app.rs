@@ -321,6 +321,7 @@ enum Act {
     UiPlaces(ui_places::Act),
     UiSync(ui_sync::Act),
     UiPaper(ui_paper::Act),
+    UiShare(ui_share::Act),
     UiSearch(ui_search::Act),
     UiMedia(ui_media::Act),
     UiTools(ui_tools::Act),
@@ -598,6 +599,7 @@ pub struct App {
     ui_open: ui_open::State,
     ui_sync: ui_sync::State,
     ui_paper: ui_paper::State,
+    ui_share: ui_share::State,
     ui_places: ui_places::State,
     ui_search: ui_search::State,
     ui_media: ui_media::State,
@@ -795,6 +797,7 @@ impl App {
             ui_open: Default::default(),
             ui_sync: Default::default(),
             ui_paper: Default::default(),
+            ui_share: Default::default(),
             ui_places: Default::default(),
             ui_search: Default::default(),
             ui_media: Default::default(),
@@ -1587,6 +1590,7 @@ impl App {
                 Act::UiPlaces(act) => self.ui_places_act(ctx, act),
                 Act::UiSync(act) => self.ui_sync_act(ctx, act),
                 Act::UiPaper(act) => self.ui_paper_act(ctx, act),
+                Act::UiShare(act) => self.ui_share_act(ctx, act),
                 Act::UiSearch(act) => self.ui_search_act(ctx, act),
                 Act::UiMedia(act) => self.ui_media_act(ctx, act),
                 Act::UiTools(act) => self.ui_tools_act(ctx, act),
@@ -2388,6 +2392,7 @@ impl App {
             || self.ui_tools_keys(ctx)
             || self.ui_remote_keys(ctx)
             || self.ui_paper_keys()
+            || self.ui_share_keys()
         {
             return;
         }
@@ -3709,7 +3714,8 @@ impl App {
         if self.tool(ui, button(4), "info", 14.0, true, self.ui_media_pane_on(), tip).clicked() {
             self.ui_media_pane_toggle();
         }
-        let room = Rect::from_min_max(pos2(button(4).right() + 12.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()));
+        let last = if self.ui_share_button(ui, button(5)) { 5 } else { 4 }; // SHR-08
+        let room = Rect::from_min_max(pos2(button(last).right() + 12.0, rect.top()), pos2(rect.right() - 6.0, rect.bottom()));
         let color = if self.note.is_some() { self.theme.fg } else { self.theme.fg_dim };
         self.text_in(ui.painter(), room, true, &self.status_text(), self.ui_text(), c(color), PLAIN);
     }
@@ -3797,6 +3803,10 @@ impl App {
             }
             self.ui_open_folder_menu(ui);
             self.ui_places_folder_menu(ui);
+            if here {
+                let folder = self.path.clone();
+                self.ui_share_row(ui, &folder); // SHR-01
+            }
             self.ui_admin_folder_rows(ui);
             self.ui_search_folder_menu(ui);
             self.ui_media_folder_menu(ui);
@@ -3954,6 +3964,9 @@ impl App {
                 self.acts.push(Act::Link);
             }
             self.ui_places_item_bookmark(ui, e);
+            if folder && !self.ui_places_virtual_here() {
+                self.ui_share_row(ui, &e.path); // SHR-01
+            }
             self.ui_media_item_menu(ui, e);
             self.ui_tools_item_git(ui, e); // MNU-36
             self.ui_open_item_menu_end(ui);
@@ -4786,6 +4799,7 @@ impl App {
         self.ui_tools_windows(&ctx);
         self.ui_remote_windows(&ctx);
         self.ui_paper_windows(&ctx);
+        self.ui_share_window(&ctx);
         self.ui_admin_windows(&ctx);
 
         // An edit whose row is no longer drawn has no field to end it.
@@ -4818,6 +4832,8 @@ mod ui_remote;
 mod ui_search;
 #[path = "ui_settings.rs"]
 mod ui_settings;
+#[path = "ui_share.rs"]
+mod ui_share;
 #[path = "ui_sync.rs"]
 mod ui_sync;
 #[path = "ui_term.rs"]

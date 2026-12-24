@@ -24,7 +24,9 @@ serde_json = "1"
 ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 sha2 = "0.10"
-sysinfo = { version = "0.37", default-features = false, features = ["disk"] }
+# The requests of «Compartir esta carpeta» and LocalSend; already among the crates.
+httparse = "1.10"
+sysinfo = { version = "0.37", default-features = false, features = ["disk", "network"] }
 # The integrated terminal's pty and shell (TER-05 to 08): a new session and
 # its controlling terminal need `unsafe`, which stays in that crate.
 alacritty_terminal = { version = "0.26", default-features = false }
@@ -33,7 +35,7 @@ alacritty_terminal = { version = "0.26", default-features = false }
 # getpwuid without writing unsafe ourselves.
 uzers = { version = "0.12", default-features = false }
 # The terminal's size, its foreground group (TER-09) and reaping its shell.
-rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "termios"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "net", "process", "termios"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # OPS-50, 51: whether files were cut, in the formats of GNOME and KDE; the

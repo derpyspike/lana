@@ -119,9 +119,10 @@ fn plx_03_05_06_browse_and_copy_out() {
     let ctx = w.h.ctx.clone();
     let dest = w.dir.join("dest");
     w.app_mut().dropped(&ctx, vec![bill.path.clone()], dest.clone(), Modifiers::SHIFT);
-    w.until("the copy", |app| app.jobs.is_empty() && app.ui_paper.coming.is_empty());
-    w.until_jobs_end();
+    // The job begins some frames later: before it there is none either.
     let copy = dest.join("Luz - enero.pdf");
+    w.until("the copy", |_| copy.is_file());
+    w.until_jobs_end();
     assert_eq!(std::fs::read_to_string(&copy).unwrap(), "%PDF-1.4 prueba");
     assert!(!std::fs::metadata(&copy).unwrap().permissions().readonly());
     assert!(bill.path.is_file() && std::fs::metadata(&bill.path).unwrap().permissions().readonly());

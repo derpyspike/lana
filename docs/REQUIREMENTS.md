@@ -910,6 +910,17 @@ All of it *(Lana)*; Luna 1.5.1 has none.
 - **PLX-09** Nothing is deleted, renamed or changed in the server: its menus have only what can be done.
 - **PLX-10** A field over the view searches with Paperless's own search.
 
+### Share this folder *(Lana)*
+
+- **SHR-01** «Compartir esta carpeta…» in the menu of one folder and in that of the empty part of the view; not in the trash, in virtual places, nor as administrator. One folder at a time: sharing another ends the first, and the window says so.
+- **SHR-02** The networks of this computer to choose from (IPv4), without its own, containers' nor virtual machines'. Only Tailscale's is chosen beforehand; with none, nothing is. On any other, a yellow line says that it is not encrypted, and which port a firewall has to let through.
+- **SHR-03** The server listens on that one address, never on all; port 53318, or a free one if it is taken. On Tailscale's, only clients of 100.64.0.0/10 are answered.
+- **SHR-04** The link has a secret of 128 random bits, new each time and never written anywhere. Without it, or for what is not there, the same empty 404.
+- **SHR-05** Only GET and HEAD. Each name of the path is opened from the folder before it, never through a link, from the shared folder kept open: nothing outside it can be reached. Only folders and regular files.
+- **SHR-06** Hidden files and links are not listed nor given.
+- **SHR-07** Pictures, sound, video and plain text are shown by the browser; the rest, also web pages, are only saved. Parts of a file (`Range`) can be asked for, with an `ETag` so that a download only goes on with the same file. No page runs anything (CSP). At most 5000 rows in a page, which says how many more there are; one folder read at a time. At most 32 connections, 12 from one address, 16 KB of headers and some 10 s to send them; when they are full, those that have not shown the link give way.
+- **SHR-08** The window has the QR code of the link, always dark on white, and what has been taken: how many, the last and by which address. Closed, the folder goes on being shared and a button in the status bar opens it again. «Dejar de compartir» or closing Lana cuts also what is under way.
+
 ### Batch rename (REN)
 
 - **REN-01** [C] F2 with several selected. Dialog 720×560, title «Renombrar %1 elementos». At the top «Cambiar:» with four modes: «Buscar y reemplazar» (Find and replace), «Plantilla y numeración» (Template and numbering), «Añadir texto» (Add text), «Mayúsculas y minúsculas» (Upper and lower case). Checkbox «No tocar la extensión» (Do not touch the extension) (checked). Preview «Nombre actual» / «Nombre nuevo». Buttons «Renombrar» (default) and Cancel. Initial focus on «Buscar:».
