@@ -14,10 +14,11 @@
 use crate::i18n::{tr, Lang};
 use crate::ops::unique_name;
 use std::fs::{self, Metadata};
-use std::io::{self, Read as _};
+use std::io::{self, Read as _, Seek as _};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -303,6 +304,67 @@ pub fn rename_to_free(from: &Path, to: &Path) -> io::Result<()> {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
     fs::rename(from, to)
+}
+
+/// OPS-19: what is said when a server does not have the whole file.
+const NOT_CONFIRMED: &str = "el servidor no confirma que haya llegado entero.";
+/// How long a server may take to have a file of any size, the bytes a
+/// second it takes at the least, and the longest it is waited for.
+const SERVER_WAIT: Duration = Duration::from_secs(10);
+const SERVER_SLOWEST: u64 = 500_000;
+const SERVER_MOST: Duration = Duration::from_secs(300);
+
+/// Is this path in a folder on a server (FUSE, as GVFS's and sshfs; NFS;
+/// SMB)? What goes wrong there can come after the last byte. The folder is
+/// asked: GVFS knows nothing of a file it has not sent yet.
+#[cfg(target_os = "linux")]
+fn on_a_server(path: &Path) -> bool {
+    const FUSE: u32 = 0x6573_5546;
+    const NFS: u32 = 0x6969;
+    const CIFS: u32 = 0xff53_4d42;
+    const SMB2: u32 = 0xfe53_4d42;
+    path.parent()
+        .and_then(|dir| rustix::fs::statfs(dir).ok())
+        .is_some_and(|s| [FUSE, NFS, CIFS, SMB2].contains(&(s.f_type as u32)))
+}
+
+/// The size of what is at `path` as the server says it now: for a second
+/// after writing, the system answers what it was given.
+#[cfg(target_os = "linux")]
+fn size_there(path: &Path) -> Option<u64> {
+    use rustix::fs::{statx, AtFlags, StatxFlags, CWD};
+    let flags = AtFlags::STATX_FORCE_SYNC | AtFlags::SYMLINK_NOFOLLOW;
+    statx(CWD, path, flags, StatxFlags::SIZE).ok().map(|s| s.stx_size)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn size_there(path: &Path) -> Option<u64> {
+    fs::symlink_metadata(path).ok().map(|m| m.len())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn on_a_server(_path: &Path) -> bool {
+    false
+}
+
+/// Asks for the size of a file just closed until it is `size`, for `most` at
+/// the longest. WebDAV through GVFS sends a file after it is closed and
+/// tells nobody if it is refused: the first question waits until that is
+/// over, but is answered from before it, so its answer is not taken.
+fn confirmed(size: u64, most: Duration, stopped: &dyn Fn() -> bool, ask: &mut dyn FnMut() -> Option<u64>) -> bool {
+    let end = Instant::now() + most;
+    let mut wait = Duration::from_millis(20);
+    ask();
+    loop {
+        if ask() == Some(size) {
+            return true;
+        }
+        if stopped() || Instant::now() >= end {
+            return false;
+        }
+        std::thread::sleep(wait);
+        wait = (wait * 2).min(Duration::from_secs(1));
+    }
 }
 
 fn copy_link(from: &Path, to: &Path) -> io::Result<()> {
@@ -842,7 +904,18 @@ impl Job<'_> {
                 Err(e) => break Err(Some(e)),
             }
         };
+        let far = on_a_server(dest);
+        let result = match result {
+            Ok(()) if far => to.sync_all().map_err(Some),
+            other => other,
+        };
+        // How much went, even if the file grew meanwhile.
+        let sent = (&from).stream_position().unwrap_or(meta.len());
         drop(to);
+        let result = match result {
+            Ok(()) if far && !self.arrived(dest, sent) => Err((!self.stopped()).then(|| io::Error::other(self.t(NOT_CONFIRMED)))),
+            other => other,
+        };
         match result {
             Ok(()) => {
                 copy_mode(meta, dest);
@@ -857,6 +930,13 @@ impl Job<'_> {
                 false
             }
         }
+    }
+
+    /// OPS-19: whether a file closed on a server is there, `size` long. It
+    /// is waited for, longer for a longer one.
+    fn arrived(&self, dest: &Path, size: u64) -> bool {
+        let most = (SERVER_WAIT + Duration::from_secs(size / SERVER_SLOWEST)).min(SERVER_MOST);
+        confirmed(size, most, &|| self.stopped(), &mut || size_there(dest))
     }
 
     // ---- deleting ----
@@ -1497,6 +1577,48 @@ mod tests {
         let r = run_job(Kind::Move, &[d.join("o/f"), d.join("o/c.txt")], &d.join("dest"), &[]);
         assert_eq!((r.progress.files_total, r.progress.files_done, r.out.done.len()), (2, 2, 2));
         fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn ops_19_a_server_has_to_confirm_the_size() {
+        let try_with = |answers: &[Option<u64>], stop: bool| {
+            let mut asked = 0;
+            let ok = confirmed(200, Duration::from_millis(150), &|| stop, &mut || {
+                asked += 1;
+                answers.get(asked - 1).or(answers.last()).copied().flatten()
+            });
+            (ok, asked)
+        };
+        assert_eq!(try_with(&[Some(200)], false), (true, 2));
+        // The first answer is from before the server refused it.
+        assert!(!try_with(&[Some(200), None], false).0);
+        assert!(!try_with(&[Some(0)], false).0);
+        // It gets there a little later.
+        assert_eq!(try_with(&[None, None, Some(80), Some(200)], false), (true, 4));
+        // Cancelled: no more waiting.
+        assert_eq!(try_with(&[None], true), (false, 2));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ops_19_an_ordinary_disk_is_not_a_server() {
+        assert!(!on_a_server(&std::env::temp_dir().join("x")));
+        assert!(!on_a_server(Path::new("/nowhere/at/all")));
+    }
+
+    /// OPS-19, by hand: moves `LANA_MOVE_FROM` into `LANA_MOVE_TO`, a server
+    /// that will not take it, and says what was told and what is left.
+    #[test]
+    #[ignore = "needs a server, started by hand"]
+    fn ops_19_moving_to_a_server_that_fails() {
+        let of = |name: &str| PathBuf::from(std::env::var_os(name).expect("where"));
+        let (from, to) = (of("LANA_MOVE_FROM"), of("LANA_MOVE_TO"));
+        let ran = run_job(Kind::Move, std::slice::from_ref(&from), &to, &[]);
+        println!(
+            "errors {:?}; the original is {}",
+            ran.out.errors,
+            if from.exists() { "still here" } else { "GONE" }
+        );
     }
 
     #[test]

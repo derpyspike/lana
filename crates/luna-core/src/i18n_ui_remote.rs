@@ -3,6 +3,10 @@
 
 pub(crate) const EN: &[(&str, &str)] = &[
     (
+        "el servidor no confirma que haya llegado entero.",
+        "the server does not confirm that it arrived whole.",
+    ),
+    (
         "Conectar a servidores no está disponible en este sistema.",
         "Connecting to servers is not available on this system.",
     ),

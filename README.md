@@ -115,7 +115,7 @@ zoxide. On macOS: `brew install ffmpeg poppler p7zip imagemagick ripgrep`.
 ## Tests
 
 ```sh
-cargo test    # 888 tests
+cargo test    # 890 tests
 ```
 
 They cover the logic (listing, sorting, formats, settings, themes, icons, names,
